@@ -63,6 +63,7 @@ struct Range
     // A traveller can see the back of any ridge. In that case keep a
     // height error envelope on both flanks instead of eliding hidden rows.
     bool traverse=false;
+    bool highlands=false;
     std::vector<Column> profiles;
     std::vector<int> border;
     std::array<float,Depth+1> radius,blend,nearBias;
@@ -91,6 +92,10 @@ struct Range
         const float edge=w.axis.back();
         const float low=w.site(d.x*edge,d.y*edge).land;
         auto& z=profiles[i].h;
+        // The trough opens into low country to the south. Apply this to
+        // the actual height samples, after the reusable bedrock cache.
+        const float outlet=highlands?ramp(-.12f,-.87f,d.y)*ramp(1.17f,.245f,std::abs(d.x-.39f*d.y)):0;
+        const float lift=geology.climate.lift*(1-.916f*outlet);
         auto* row=cache?&cache->rows[i]:nullptr;
         const bool reuse=row && row->seed==w.river.seed && row->inner==radius.front();
         for(int j=0;j<=Depth;++j)
@@ -98,7 +103,7 @@ struct Range
             const float r=radius[j];
             const float rock=reuse?row->height[j]:geology.bedrock(r*d.x,r*d.y);
             if(row && !reuse) row->height[j]=rock;
-            const float bed=rock*geology.climate.lift;
+            const float bed=rock*lift;
             z[j]=mix(low,bed,blend[j]);
         }
         if(row && !reuse)

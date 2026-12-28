@@ -316,12 +316,22 @@ struct Course
     }
 };
 
+// Shading interpolates the normals. Loose gravel needs the slope of its
+// supporting triangle, particularly along sharp spurs and cliff edges.
+enum class SurfaceNormal { Smooth, Geometric };
+inline Vec faceNormal(Vec b,Vec c)
+{
+    Vec n=GrassModel::cross(b,c);
+    return (n.z<0?n*-1.f:n).unit();
+}
+
 // The piecewise linear interpolation below uses exactly the renderer's diagonal.
 // This matters at sharp banks where bilinear interpolation can float a root.
 struct Site
 {
     float land,water,bank,wet,shade,cover,canopy,flowX,flowY;
     Vec normal;
+    bool ledge=false;
 };
 struct World
 {
@@ -482,7 +492,7 @@ struct World
         if(std::abs(x)<Core*CoreStep) return mid+int(std::floor(x/CoreStep));
         return std::clamp(int(std::upper_bound(axis.begin(),axis.end(),x)-axis.begin())-1,0,n-2);
     }
-    Site site(float x,float y) const
+    Site site(float x,float y,SurfaceNormal mode=SurfaceNormal::Smooth) const
     {
         int i=index(x),j=index(y);
         int sx=1,sy=1;
@@ -521,10 +531,17 @@ struct World
             if(i+1==mid-Grid::Span && u>v) split(b,c,wb,wc,j,n,sy);
         }
         const Cell& t=terrain[a]; const Cell& p=terrain[b]; const Cell& q=terrain[c];
+        Vec normal;
+        if(mode==SurfaceNormal::Geometric)
+        {
+            auto edge=[&](int k){return Vec{axis[k%n]-axis[a%n],axis[k/n]-axis[a/n],terrain[k].land-t.land};};
+            normal=faceNormal(edge(b),edge(c));
+        }
+        else normal=(t.normal*wa+p.normal*wb+q.normal*wc).unit();
         auto blend=[&](float Cell::*member) { return wa*t.*member+wb*p.*member+wc*q.*member; };
         return {blend(&Cell::land),blend(&Cell::water),blend(&Cell::bank),blend(&Cell::wet),
                 blend(&Cell::shade),blend(&Cell::cover),blend(&Cell::canopy),
-                blend(&Cell::flowX),blend(&Cell::flowY),(t.normal*wa+p.normal*wb+q.normal*wc).unit()};
+                blend(&Cell::flowX),blend(&Cell::flowY),normal};
     }
 
     void shadeDisk(float x,float y,float radius,float opacity,bool litter)

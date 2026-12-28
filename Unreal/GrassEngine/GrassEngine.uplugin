@@ -1,9 +1,9 @@
 {
   "FileVersion": 3,
-  "Version": 6,
-  "VersionName": "0.5.0",
+  "Version": 7,
+  "VersionName": "0.6.0",
   "FriendlyName": "Grass Engine",
-  "Description": "Seeded valleys, alpine ranges, volumetric clouds, seasonal woodlands and wind-swept grass.",
+  "Description": "Seeded river valleys, Highland trails, alpine ranges, volumetric clouds and seasonal grass.",
   "Category": "Rendering",
   "CanContainContent": true,
   "Plugins": [{ "Name": "ProceduralMeshComponent", "Enabled": true }],

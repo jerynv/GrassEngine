@@ -226,7 +226,22 @@ int main(int argc,char** argv)
     {
         const uint32_t key=j<0?examples[id++]:hash(unsigned(j)+75123);
         create(w,key);
-        if(j<0) compare(w,key);
+        if(j<0)
+        {
+            compare(w,key);
+            int count=0;
+            forestFloor(w,[&](int kind,const Individual& tree)
+            {
+                assert(kind>=0 && kind<StandTypes && tree.slot==StandSlots[kind]);
+                assert(familyOf(tree.slot)==tree.family);
+                const auto& p=tree.root;
+                const auto groundAt=w.site(p.x,p.y);
+                assert(std::abs(p.z-groundAt.land)<.0001f && groundAt.bank>=5);
+                assert(std::max(std::abs(p.x),std::abs(p.y))>=163 && length(p.x,p.y)<1941);
+                ++count;
+            });
+            assert(count>0 && count<100000);
+        }
         Range r(w);
         if(ground.links.empty()) ground.build(w,r);
         ground.water(w);

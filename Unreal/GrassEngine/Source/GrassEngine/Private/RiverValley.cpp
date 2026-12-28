@@ -1,13 +1,17 @@
 #include "RiverValley.h"
 #include "ValleyModel.h"
 #include "ValleyCover.h"
+#include "StoneContacts.h"
+#include "FellHabitat.h"
+#include "FellRock.h"
 #include "MountainMesh.h"
-#include "RangeSurface.h"
+#include "RangeRefinement.h"
 #include "MountainForest.h"
 #include "UnrealEngine.h"
 #include "Async/ParallelFor.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/PackageName.h"
@@ -25,7 +29,7 @@ T* Asset(const FString& Name)
 }
 
 constexpr int Tiles=Valley::Grid::Tiles;
-enum ELayer { Silt, Current, Wood, Spray, Rock, Herb, Peaks, Forest, Layers };
+enum ELayer { Silt, Current, Wood, Spray, Rock, Herb, Peaks, Forest, Slate, Trunks, Needles, Rushes, Layers };
 using FStand=UHierarchicalInstancedStaticMeshComponent;
 
 void Tri(FProcMeshSection& Target,int A,int B,int C)
@@ -33,6 +37,40 @@ void Tri(FProcMeshSection& Target,int A,int B,int C)
     Target.ProcIndexBuffer.Add(uint32(A));
     Target.ProcIndexBuffer.Add(uint32(B));
     Target.ProcIndexBuffer.Add(uint32(C));
+}
+
+// Each new vertex bisects the same edge the CPU sampler descends.
+// Keep XY in double precision when working in centimetres.
+void Refine(const Valley::Mountain::Crests& Peaks,Valley::Mountain::Surface::Sector& Tile,
+            FProcMeshSection& Section,FVector& Summit)
+{
+    using GrassModel::Vec;
+    auto& Vertices=Section.ProcVertexBuffer;
+    TArray<uint32> Base=MoveTemp(Section.ProcIndexBuffer);
+    Section.ProcIndexBuffer.Reserve(Base.Num()+22000);
+    Valley::Mountain::Crags Detail(Peaks,Tile);
+    Detail.build(Base.GetData(),Base.Num()/3,[&](int I)
+    {
+        const FVector& P=Vertices[I].Position;
+        return Vec{float(P.X*.01),float(P.Y*.01),Tile.points[I].height};
+    },[&](int I,int J,float Height,Vec N)
+    {
+        FProcMeshVertex& V=Vertices.AddDefaulted_GetRef();
+        const auto& A=Vertices[I];
+        const auto& B=Vertices[J];
+        V.Position=(A.Position+B.Position)*.5;
+        V.Position.Z=Height*100.f;
+        V.Normal=FVector(N.x,N.y,N.z);
+        V.Tangent=FProcMeshTangent(FVector(N.z,0,-N.x).GetSafeNormal(),false);
+        V.UV0=FVector2D(N.x,N.y);
+        V.UV1=(A.UV1+B.UV1)*.5;
+        V.UV2=(A.UV2+B.UV2)*.5;
+        V.UV3=(A.UV3+B.UV3)*.5;
+        V.Color=FColor((A.Color.R+B.Color.R+1)/2,(A.Color.G+B.Color.G+1)/2,
+                       (A.Color.B+B.Color.B+1)/2,(A.Color.A+B.Color.A+1)/2);
+        Section.SectionLocalBox+=V.Position;
+        if(Height>Summit.Z) Summit=FVector(V.Position.X*.01,V.Position.Y*.01,Height);
+    },[&](int A,int B,int C){Tri(Section,A,B,C);});
 }
 
 struct FGroup
@@ -118,6 +156,49 @@ ARiverValley::ARiverValley()
     Water=RiverTools::Asset<UMaterialInterface>(TEXT("M_River"));
     Branches=RiverTools::Asset<UMaterialInterface>(TEXT("M_Bark"));
     Leaves=RiverTools::Asset<UMaterialInterface>(TEXT("M_Crown"));
+    FellCrown=RiverTools::Asset<UMaterialInterface>(TEXT("M_FellCrown"));
+    FellHerb=RiverTools::Asset<UMaterialInterface>(TEXT("M_FellHerb"));
+    TussockMesh=RiverTools::Asset<UStaticMesh>(TEXT("SM_Tussock"));
+    TussockSurface=RiverTools::Asset<UMaterialInterface>(TEXT("M_Tussock"));
+    FellNeedles=RiverTools::Asset<UMaterialInterface>(TEXT("M_FellNeedles"));
+    FellBark=RiverTools::Asset<UMaterialInterface>(TEXT("M_FellBark"));
+    for(int I=0;I<Valley::Mountain::StandTypes;++I)
+    {
+        const FName Name(*FString::Printf(TEXT("Stand_%d"),I));
+        auto* TreesNear=CreateDefaultSubobject<RiverTools::FStand>(Name);
+        TreesNear->SetFlags(Derived);
+        TreesNear->SetupAttachment(RootComponent);
+        TreesNear->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        TreesNear->SetCanEverAffectNavigation(false);
+        TreesNear->SetGenerateOverlapEvents(false);
+        TreesNear->SetAffectDistanceFieldLighting(false);
+        TreesNear->SetReceivesDecals(false);
+        Woodland.Add(TreesNear);
+    }
+    FellGround=RiverTools::Asset<UMaterialInterface>(TEXT("M_FellGround"));
+    FellWater=RiverTools::Asset<UMaterialInterface>(TEXT("M_FellWater"));
+    FellRockMaterial=RiverTools::Asset<UMaterialInterface>(TEXT("M_FellRock"));
+    auto StoneBatch=[this](const FString& Name)
+    {
+        auto* Blocks=CreateDefaultSubobject<RiverTools::FStand>(FName(*Name));
+        Blocks->SetFlags(Derived);
+        Blocks->SetupAttachment(RootComponent);
+        Blocks->SetCollisionObjectType(ECC_WorldStatic);
+        Blocks->SetCollisionResponseToAllChannels(ECR_Block);
+        Blocks->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Blocks->SetCanEverAffectNavigation(false);
+        Blocks->SetGenerateOverlapEvents(false);
+        Blocks->SetAffectDistanceFieldLighting(false);
+        Blocks->SetReceivesDecals(false);
+        return Blocks;
+    };
+    for(int I=0;I<FellRock::Slots;++I)
+    {
+        const FString Name=FString::Printf(TEXT("SM_Fell_%02d"),I);
+        RockLibrary.Add(RiverTools::Asset<UStaticMesh>(Name));
+        Outcrops.Add(StoneBatch(Name));
+        if(I<FellRock::Crags) SummitOutcrops.Add(StoneBatch(FString::Printf(TEXT("SummitRock_%02d"),I)));
+    }
     Granite=RiverTools::Asset<UMaterialInterface>(TEXT("M_Granite"));
     Material=RiverTools::Asset<UMaterialInterface>(TEXT("M_Sedge"));
     Wildflowers=RiverTools::Asset<UMaterialInterface>(TEXT("M_Herb"));
@@ -181,7 +262,7 @@ void ARiverValley::PostRegisterAllComponents()
 
 void ARiverValley::EnsureBuilt()
 {
-    if (!Basin || Seed!=BuiltSeed) Rebuild();
+    if (!Basin || Seed!=BuiltSeed || bHighlands!=bBuiltHighlands) Rebuild();
 }
 
 void ARiverValley::BeginPlay()
@@ -203,7 +284,14 @@ void ARiverValley::Rebuild()
     if (!Grass || !SeedHeads || !Channels || TerrainTiles.Num()!=RiverTools::Tiles*RiverTools::Tiles ||
         TerrainTiles.Contains(nullptr) || Groves.Contains(nullptr) ||
         MountainTiles.Num()!=Valley::Mountain::Sectors || MountainTiles.Contains(nullptr) ||
+        Woodland.Num()!=Valley::Mountain::StandTypes || Woodland.Contains(nullptr) ||
+        (bTravelDetail && !bHighlands && (!FellBark || !FellNeedles)) ||
         ((!MountainRock || !Timberline) && MountainDetail!=EMountainDetail::Off) ||
+        (bHighlands && bTravelDetail && bDistantTufts && (!TussockMesh || !TussockSurface)) ||
+        (bHighlands && (!FellGround || !FellWater || !FellCrown || !FellHerb)) || ((bTravelDetail || bHighlands) && (!FellRockMaterial ||
+        RockLibrary.Num()!=FellRock::Slots || RockLibrary.Contains(nullptr) ||
+        Outcrops.Num()!=FellRock::Slots || Outcrops.Contains(nullptr) ||
+        SummitOutcrops.Num()!=FellRock::Crags || SummitOutcrops.Contains(nullptr))) ||
         !Material || !ClumpMesh || !Soil || !Water || !Leaves || !Branches || !Granite || !Wildflowers ||
         Library.Num()!=Valley::MeshSlots || Library.Contains(nullptr) || Groves.Num()!=Valley::MeshSlots)
     {
@@ -214,25 +302,48 @@ void ARiverValley::Rebuild()
     Surface=EGrassSurface::Plane;
     const double Start=FPlatformTime::Seconds();
     if (!Basin) Basin=MakeShared<Valley::World>();
-    Basin->prepare(uint32(Seed));
-    ParallelFor(Basin->n,[this](int Row){ Basin->sampleRow(Row); });
-    Basin->weather();
-    if(MountainDetail!=EMountainDetail::Off)
+    ResetGroundCover();
+    Basin->prepare(uint32(Seed),bHighlands);
+    const Valley::Fell::Shape Landscape(Basin->river,MountainHeightScale);
+    if(bHighlands)
     {
-        Valley::Mountain::foothills(*Basin,[](int N,auto Row){ ParallelFor(N,Row); });
+        Basin->compactStrips=MountainDetail!=EMountainDetail::Off;
+        const int N=Basin->n;
+        ParallelFor(N,[&](int J)
+        {
+            const float Y=Basin->axis[J];
+            const auto Shore=Landscape.section(Y);
+            for(int I=0;I<N;++I)
+                Basin->terrain[J*N+I]=Landscape.ground(Basin->axis[I],Y,Shore);
+        });
+        Landscape.erode(*Basin);
+    }
+    else
+    {
+        ParallelFor(Basin->n,[this](int Row){ Basin->sampleRow(Row); });
+        Basin->weather();
+        if(MountainDetail!=EMountainDetail::Off)
+            Valley::Mountain::foothills(*Basin,[](int N,auto Row){ ParallelFor(N,Row); });
     }
     ParallelFor(Basin->n,[this](int Row){ Basin->normalRow(Row); });
-    Basin->succession();
-    Basin->understory();
+    if(bHighlands) Valley::Fell::groves(*Basin,Landscape);
+    else
+    {
+        Basin->succession();
+        Basin->understory();
+    }
+    bBuiltHighlands=bHighlands;
     BuiltSeed=Seed;
     const double Layout=FPlatformTime::Seconds();
     Super::Rebuild();
+    BuildOutcrops();
     BuildSurfaces();
     BuildMountains();
     BuildGroves();
     BindPalette();
     SetSeason(Season);
     SetWind(WindDirection,Strength,Speed);
+    if(bHighlands && !GetWorld()->IsGameWorld()) UpdateGroundCover(FVector2D::ZeroVector);
     UE_LOG(LogTemp,Display,TEXT("Valley seed %d | %d trees (%d deadwood), %d shrubs, %d herbs, %d stones, %d grass patches | layout %.2f ms, total submit %.2f ms"),
         Seed,Trees,Deadwood,Shrubs,Herbs,Rocks,GetPatchCount(),1000*(Layout-Start),1000*(FPlatformTime::Seconds()-Start));
 }
@@ -250,6 +361,7 @@ FString ARiverValley::RegionName() const
     const TCHAR* Names[]={TEXT("Alpine meadow"),TEXT("Boreal forest"),TEXT("Hardwood forest"),TEXT("Floodplain"),TEXT("River gorge"),
                           TEXT("Chalk downs"),TEXT("Fire regrowth"),TEXT("Lowland fen")};
     static_assert(UE_ARRAY_COUNT(Names)==Valley::RegionCount);
+    if(bHighlands) return TEXT("Highlands");
     return Basin ? Names[Basin->river.region] : FString();
 }
 
@@ -257,6 +369,7 @@ FString ARiverValley::ReachName() const
 {
     const TCHAR* Names[]={TEXT("River island"),TEXT("Deep pool"),TEXT("Rapids"),TEXT("Point bar")};
     static_assert(UE_ARRAY_COUNT(Names)==Valley::FormCount);
+    if(bHighlands) return TEXT("Glacial lake");
     return Basin ? Names[Basin->river.form] : FString();
 }
 
@@ -332,6 +445,7 @@ void ARiverValley::BuildSurfaces()
     // Read the logical instance array once, before submitting the terrain.
     // We need only the origin and two positive axis lengths. Avoid extracting
     // rotations for hundreds of thousands of patches on the game thread.
+    const Valley::Fell::Shape Landscape(Basin->river,MountainHeightScale);
     Valley::MeadowCover Carpet(*Basin);
     for (const auto* Group:{Grass.Get(),SeedHeads.Get()})
     {
@@ -403,6 +517,16 @@ void ARiverValley::BuildSurfaces()
                 V.Normal=FVector(C.normal.x,C.normal.y,C.normal.z);
                 V.Tangent=FProcMeshTangent(FVector(C.normal.z,0,-C.normal.x).GetSafeNormal(),false);
                 V.UV1=FVector2D(C.bank,C.wet);
+                if(bHighlands)
+                {
+                    const auto H=Landscape.habitat(V.UV0.X,V.UV0.Y,C.bank,C.land,C.normal.z);
+                    auto Pack=[](float T){return uint8(255*Valley::sat(T)+.5f);};
+                    V.UV2=FVector2D(C.normal.x,C.normal.y);
+                    V.UV3=FVector2D(C.shade,FMath::Clamp(H.path,-20.f,20.f));
+                    V.Color=FColor(Pack(H.pasture*H.hay),Pack(H.bracken),Pack(H.cliff),Pack(C.cover));
+                    Land.SectionLocalBox+=V.Position;
+                    return;
+                }
                 V.UV2=FVector2D(C.normal.z,C.land);
                 const bool Upland=Mountains &&
                     FMath::Max(FMath::Abs(V.UV0.X),FMath::Abs(V.UV0.Y))>174.f;
@@ -419,6 +543,7 @@ void ARiverValley::BuildSurfaces()
             for(int K=0;K<Indices.Num();K+=3)
                 WaterTriangle(Ids[Indices[K]],Ids[Indices[K+1]],Ids[Indices[K+2]]);
             auto* Tile=TerrainTiles[Base+Slot].Get();
+            Tile->SetCastShadow(bHighlands);
             Tile->SetCollisionEnabled(Collision?ECollisionEnabled::QueryAndPhysics:ECollisionEnabled::NoCollision);
             Tile->SetProcMeshSection(0,Sections[Slot]);
         }
@@ -430,13 +555,17 @@ void ARiverValley::RebuildMountains()
 {
     if(!GetWorld()) return;
     const bool Enabled=MountainDetail!=EMountainDetail::Off;
-    if(!Basin || Seed!=BuiltSeed || Basin->compactStrips!=Enabled ||
+    if(!Basin || Seed!=BuiltSeed || bHighlands || bBuiltHighlands || Basin->compactStrips!=Enabled ||
        MountainTiles.Num()!=Valley::Mountain::Sectors || MountainTiles.Contains(nullptr))
     {
         Rebuild();
         return;
     }
-    if(Enabled) BuildMountains(true);
+    if(Enabled)
+    {
+        BuildMountains(true);
+        RefreshGroundCover();
+    }
 }
 
 void ARiverValley::BuildMountains(bool KeepForest)
@@ -450,6 +579,7 @@ void ARiverValley::BuildMountains(bool KeepForest)
     if(!bCacheMountainShape || MountainDetail==EMountainDetail::Off) CachedShape.Reset();
     if(MountainDetail==EMountainDetail::Off)
     {
+        BuildSummitOutcrops({});
         for(auto& Sector:MountainTiles)
         {
             Sector->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -463,6 +593,8 @@ void ARiverValley::BuildMountains(bool KeepForest)
     auto* Cache=CachedShape.Get();
     Range Ridges(*Basin,FMath::Clamp(MountainHeightScale,.35f,1.55f),MountainViewHeightMetres);
     Ridges.traverse=MountainDetail==EMountainDetail::Traverse;
+    Ridges.highlands=bHighlands;
+    if(bHighlands) Ridges.geology.climate.lift=.29f*FMath::Clamp(MountainHeightScale,.35f,1.55f);
     // Work on plain buffers only. UObject calls and section submission stay
     // on the game thread. Group adjacent rays to amortise scheduling overhead.
     constexpr int Batch=16;
@@ -479,6 +611,9 @@ void ARiverValley::BuildMountains(bool KeepForest)
     Ridges.profiles.swap(Filtered);
     const double Sampled=FPlatformTime::Seconds();
     auto Ground=MakeShared<Valley::Mountain::Surface>(Ridges);
+    TOptional<Crests> Peaks;
+    if(Ridges.traverse)
+        Peaks.Emplace(Ridges,uint32(Seed),Ridges.geology.climate.lift);
     const bool Collision=bTerrainCollision;
     FVector Summits[Sectors]{};
     TArray<FProcMeshSection> Buffers;
@@ -512,7 +647,8 @@ void ARiverValley::BuildMountains(bool KeepForest)
             Tile.triangle(A,B,C);
             RiverTools::Tri(Surface,A,B,C);
         });
-        if(KeepForest) return;
+        if(Peaks) RiverTools::Refine(Peaks.GetValue(),Tile,Surface,Summits[K]);
+        if(KeepForest || bHighlands) return;
         auto& Woods=Buffers[K+Sectors];
         Woods.bEnableCollision=false;
         forest(*Basin,K,[&](const Crown& A)
@@ -539,15 +675,120 @@ void ARiverValley::BuildMountains(bool KeepForest)
         if(!KeepForest)
         {
             TimberTriangles+=Buffers[K+Sectors].ProcIndexBuffer.Num()/3;
-            MountainTiles[K]->SetProcMeshSection(1,Buffers[K+Sectors]);
+            if(!bHighlands) MountainTiles[K]->SetProcMeshSection(1,Buffers[K+Sectors]);
+            else if(MountainTiles[K]->GetNumSections()>1) MountainTiles[K]->ClearMeshSection(1);
         }
     }
+    if(Peaks && bTravelDetail) BuildSummitOutcrops(Summits);
+    else BuildSummitOutcrops({});
     UE_LOG(LogTemp,Display,TEXT("Valley mountains | %d rock, %d timber triangles, %.1f m peak, %.0f m half-width | sample %.2f ms, mesh %.2f ms, submit %.2f ms"),
         MountainTriangles,TimberTriangles,HighestSummitMetres,Outer,1000*(Sampled-Start),1000*(Meshed-Sampled),1000*(FPlatformTime::Seconds()-Meshed));
 }
 
+namespace RiverTools
+{
+FTransform StoneTransform(const Valley::Fell::Block& Block)
+{
+    const auto& P=Block.root;
+    const auto& S=Block.scale;
+    const FQuat Spin(FVector::UpVector,Block.yaw);
+    const FQuat Bank(FVector::ForwardVector,Block.pitch);
+    return FTransform(Spin*Bank,FVector(100*P.x,100*P.y,100*P.z),FVector(S.x,S.y,S.z));
+}
+
+void InstallStone(FStand& Blocks,UStaticMesh* Stone,const TArray<FTransform>& Transforms,int End,bool Collision)
+{
+    Blocks.SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Blocks.ClearInstances();
+    if(Transforms.IsEmpty()) return;
+    Blocks.SetStaticMesh(Stone);
+    Blocks.SetCullDistances(End*8/10,End);
+    Blocks.SetCastShadow(true);
+    Blocks.SetLODDistanceScale(.85f);
+    Blocks.AddInstances(Transforms,false,false,false);
+    // Bulk creation lets Chaos share each cooked mesh across its instances.
+    if(Collision) Blocks.SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+}
+}
+
+void ARiverValley::BuildSummitOutcrops(TConstArrayView<FVector> Peaks)
+{
+    // Keep this set separate from the valley. Adjusting the height of
+    // the range must move its rock without rebuilding every wall below.
+    SummitBounds.Reset();
+    TArray<FTransform> Transforms[FellRock::Crags];
+    for(int I=0;I<Peaks.Num();++I)
+    {
+        const FVector& P=Peaks[I];
+        if(P.Z<=0) continue;
+        // Neighbouring sectors can share a high point.
+        bool Shared=false;
+        for(int J=0;J<I;++J)
+            if(FVector::DistSquared2D(P,Peaks[J])<FMath::Square(392.)) { Shared=true; break; }
+        if(Shared) continue;
+        FBox Bounds(ForceInit);
+        Valley::Fell::summitBeds(uint32(Seed),{float(P.X),float(P.Y),float(P.Z)},
+            [&](float X,float Y,float& Z,GrassModel::Vec& Normal)
+            {
+                if(!RangeGround->sampleCentimetres(100.*X,100.*Y,Z,Normal,Valley::SurfaceNormal::Geometric)) return false;
+                Z*=.01f;
+                return true;
+            },[&](const Valley::Fell::Block& Block)
+            {
+                const FTransform T=RiverTools::StoneTransform(Block);
+                Bounds+=RockLibrary[Block.slot]->GetBoundingBox().TransformBy(T);
+                Transforms[Block.slot].Add(T);
+            });
+        if(Bounds.IsValid) SummitBounds.Add(Bounds);
+    }
+    for(int I=0;I<SummitOutcrops.Num();++I)
+        RiverTools::InstallStone(*SummitOutcrops[I],RockLibrary[I],Transforms[I],87000,bTerrainCollision);
+}
+
+void ARiverValley::BuildOutcrops()
+{
+    RockBounds.Init();
+    TArray<FTransform> Transforms[FellRock::Slots];
+    if((bHighlands || bTravelDetail) && (bHighlands || MountainDetail!=EMountainDetail::Off))
+    {
+        const Valley::Fell::Shape Landscape(Basin->river,MountainHeightScale);
+        auto Add=[&](const Valley::Fell::Block& Block)
+        {
+            const auto& P=Block.root;
+            const auto& S=Block.scale;
+            // Root shade travels with the rock even beyond the last
+            // shadow cascade. Reuse the litter channel on the terrain.
+            if(bHighlands && Block.slot<FellRock::Crags+FellRock::Boulders)
+            {
+                const bool Crag=Block.slot<FellRock::Crags;
+                const float Width=(Crag?3.3f:1.26f)*FMath::Max(S.x,S.y);
+                Basin->shadeDisk(P.x,P.y,Width,Crag?.82f:.57f,true);
+            }
+            Transforms[Block.slot].Add(RiverTools::StoneTransform(Block));
+        };
+        Valley::Fell::outcrops(*Basin,bHighlands?&Landscape:nullptr,Add);
+        if(bHighlands) Valley::Fell::enclosures(*Basin,Landscape,Add);
+    }
+    for(int I=0;I<Outcrops.Num();++I)
+    {
+        const int End=I<FellRock::Crags?144000:I<FellRock::Crags+FellRock::Boulders?28600:118000;
+        RiverTools::InstallStone(*Outcrops[I],RockLibrary[I],Transforms[I],End,bTerrainCollision);
+        if(Transforms[I].IsEmpty()) continue;
+        const FBox Bounds=RockLibrary[I]->GetBoundingBox();
+        for(const FTransform& T:Transforms[I]) RockBounds+=Bounds.TransformBy(T);
+    }
+}
+
 void ARiverValley::BuildGroves()
 {
+    RiverTools::FGroup Stands[Valley::Mountain::StandTypes];
+    if(bTravelDetail && !bHighlands && MountainDetail!=EMountainDetail::Off)
+        Valley::Mountain::forestFloor(*Basin,[&](int I,const Valley::Individual& Tree)
+        {
+            Stands[I].Add(Tree,*Basin,*Library[Tree.slot]);
+        });
+    for(int I=0;I<Woodland.Num();++I)
+        Stands[I].Install(Woodland[I],Library[Valley::Mountain::StandSlots[I]],21300.f,TreeDetailScale,bTreeShadows,true);
     TArray<RiverTools::FGroup> Groups;
     Groups.SetNum(Valley::MeshSlots);
     for(const auto& Specimen:Basin->plants) Groups[Specimen.slot].Add(Specimen,*Basin,*Library[Specimen.slot]);
@@ -565,7 +806,7 @@ void ARiverValley::BuildGroves()
         const auto Family=Valley::familyOf(Slot);
         const bool Small=Valley::herb(Family);
         const float Range=Small?(Family==Valley::Bulrush?7750.f:4650.f):
-            Family==Valley::Stone?13200.f:Valley::shrub(Family)?14400.f:TreeCullDistance;
+            Family==Valley::Stone?13200.f:Valley::shrub(Family)?14400.f:bHighlands?122000.f:TreeCullDistance;
         const bool Shadow=bTreeShadows && (!Small || Family==Valley::Bulrush);
         Groups[Slot].Install(Groves[Slot],Library[Slot],Range,TreeDetailScale,Shadow,Small);
     }
@@ -574,15 +815,35 @@ void ARiverValley::BuildGroves()
 void ARiverValley::BindPalette()
 {
     Palette.Reset();
-    for(auto* Parent:{Soil.Get(),Water.Get(),Branches.Get(),Leaves.Get(),Granite.Get(),Wildflowers.Get()})
+    for(auto* Parent:{bHighlands?FellGround.Get():Soil.Get(),bHighlands?FellWater.Get():Water.Get(),Branches.Get(),
+                      bHighlands?FellCrown.Get():Leaves.Get(),Granite.Get(),bHighlands?FellHerb.Get():Wildflowers.Get()})
         Palette.Add(UMaterialInstanceDynamic::Create(Parent,this));
     Palette.Add(MountainRock?UMaterialInstanceDynamic::Create(MountainRock,this):nullptr);
     Palette.Add(Timberline?UMaterialInstanceDynamic::Create(Timberline,this):nullptr);
+    Palette.Add(FellRockMaterial?UMaterialInstanceDynamic::Create(FellRockMaterial,this):nullptr);
+    Palette.Add(FellBark?UMaterialInstanceDynamic::Create(FellBark,this):nullptr);
+    Palette.Add(FellNeedles?UMaterialInstanceDynamic::Create(FellNeedles,this):nullptr);
+    LiveTussocks=TussockSurface?UMaterialInstanceDynamic::Create(TussockSurface,this):nullptr;
+    Palette.Add(LiveTussocks);
+    for(auto& Group:Woodland)
+    {
+        Group->SetMaterial(0,Palette[RiverTools::Trunks]);
+        Group->SetMaterial(1,Palette[RiverTools::Needles]);
+    }
+    if(auto* TreesFar=Palette[RiverTools::Forest].Get())
+        TreesFar->SetScalarParameterValue(TEXT("TimberEnd"),bTravelDetail?213.f*GetCachedScalabilityCVars().ViewDistanceScale:0.f);
+    for(auto& Group:Outcrops) Group->SetMaterial(0,Palette[RiverTools::Slate]);
+    for(auto& Group:SummitOutcrops) Group->SetMaterial(0,Palette[RiverTools::Slate]);
+    if(auto* Slate=Palette[RiverTools::Slate].Get())
+    {
+        Slate->SetScalarParameterValue(TEXT("SnowLine"),bHighlands?1080.f:Valley::Mountain::Profiles[Basin->river.region].snow);
+        Slate->SetScalarParameterValue(TEXT("InvHeightScale"),1.f/FMath::Max(.001f,float(FMath::Abs(GetActorScale3D().Z))));
+    }
     Palette[RiverTools::Silt]->SetScalarParameterValue(TEXT("Montane"),MountainDetail==EMountainDetail::Off?0.f:Basin->river.region==Valley::Gorge?2.f:1.f);
     if(auto* Peaks=Palette[RiverTools::Peaks].Get())
     {
         const auto& Profile=Valley::Mountain::Profiles[Basin->river.region];
-        Peaks->SetScalarParameterValue(TEXT("SnowLine"),Profile.snow);
+        Peaks->SetScalarParameterValue(TEXT("SnowLine"),bHighlands?1080.f:Profile.snow);
         Peaks->SetScalarParameterValue(TEXT("TreeLine"),Profile.forest);
         Peaks->SetScalarParameterValue(TEXT("Sandstone"),Basin->river.region==Valley::Gorge?1.f:0.f);
         for(auto& Sector:MountainTiles)
@@ -592,7 +853,8 @@ void ARiverValley::BindPalette()
         }
     }
     const float End=FMath::Clamp(CullDistance,100.f,1000000.f)*.01f*GetCachedScalabilityCVars().ViewDistanceScale;
-    Palette[RiverTools::Silt]->SetScalarParameterValue(TEXT("GrassEndMetres"),End);
+    const float FadeRange=Valley::SwardWindow::FadeEnd*GetActorTransform().GetScale3D().GetAbsMin();
+    Palette[RiverTools::Silt]->SetScalarParameterValue(TEXT("GrassEndMetres"),bHighlands?FMath::Min(End,FadeRange):End);
     for(auto& Tile:TerrainTiles) Tile->SetMaterial(0,Palette[RiverTools::Silt]);
     Channels->SetMaterial(0,Palette[RiverTools::Current]);
     for(int Slot=0;Slot<Groves.Num();++Slot)
@@ -600,6 +862,17 @@ void ARiverValley::BindPalette()
         Groves[Slot]->SetMaterial(0,Palette[Slot>=Valley::HerbSlot?RiverTools::Herb:Slot>=Valley::StoneSlot?RiverTools::Rock:RiverTools::Wood]);
         if(Slot<Valley::DeadSlot) Groves[Slot]->SetMaterial(1,Palette[RiverTools::Spray]);
     }
+}
+
+void ARiverValley::SetStoneShade(FVector2D Center,float Reach,bool Bind)
+{
+    if(Palette.Num()!=RiverTools::Layers) return;
+    for(const int I:{RiverTools::Silt,RiverTools::Peaks})
+        if(auto* Layer=Palette[I].Get())
+        {
+            if(Bind) Layer->SetTextureParameterValue(TEXT("StoneShade"),StoneShade);
+            Layer->SetVectorParameterValue(TEXT("StoneArea"),FLinearColor(Center.X,Center.Y,Reach,1.f/Valley::StoneContacts::Metres));
+        }
 }
 
 void ARiverValley::SetSeason(EValleySeason NewSeason)
@@ -623,6 +896,12 @@ void ARiverValley::SetSeason(EValleySeason NewSeason)
         Palette[RiverTools::Current]->SetVectorParameterValue(TEXT("Scattering"),Scatter[Zone]);
         Palette[RiverTools::Current]->SetVectorParameterValue(TEXT("Absorption"),Absorption[Zone]);
         Palette[RiverTools::Current]->SetScalarParameterValue(TEXT("Speed"),Basin->river.climate.grade);
+        if(bHighlands)
+        {
+            Palette[RiverTools::Current]->SetVectorParameterValue(TEXT("Scattering"),FLinearColor(.00054f,.0008f,.00089f,1));
+            Palette[RiverTools::Current]->SetVectorParameterValue(TEXT("Absorption"),FLinearColor(.009f,.0057f,.0048f,1));
+            Palette[RiverTools::Current]->SetScalarParameterValue(TEXT("Speed"),.52f);
+        }
         Palette[RiverTools::Silt]->SetScalarParameterValue(TEXT("SnowLine"),MountainDetail==EMountainDetail::Off?(Zone==Valley::Alpine?116.f:174.f):900.f);
     }
     for(int Slot=Valley::HerbSlot;Slot<Groves.Num();++Slot)

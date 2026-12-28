@@ -5,6 +5,8 @@
 #include "RiverValley.generated.h"
 
 class UProceduralMeshComponent;
+class UGrassBatchComponent;
+struct FValleyWindow;
 namespace Valley { struct World; namespace Mountain { struct RockCache; struct Surface; } }
 
 UENUM(BlueprintType)
@@ -19,7 +21,7 @@ enum class EMountainDetail : uint8
     Valley,
     /** Keep every radial sample. Useful for views from outside the valley. */
     Full,
-    /** Keep the reverse slopes of every mountain for travel beyond the valley. */
+    /** Retain both slopes and refine the highest crest in each sector for travel. */
     Traverse
 };
 
@@ -57,6 +59,43 @@ public:
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Transient,Category="Valley")
     TObjectPtr<UProceduralMeshComponent> Channels;
 
+    /** Generate a glacial lake with fields, a graded path and exposed ridges. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Valley")
+    bool bHighlands=false;
+
+    /** Keep local grass and stone detail outside the original meadow. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Valley|Mountains")
+    bool bTravelDetail=true;
+
+    /** Mixed-height tufts bridge the last live blades and the ground material. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Valley|Mountains",meta=(EditCondition="bTravelDetail && bHighlands"))
+    bool bDistantTufts=true;
+
+    /** Add soft contact under the loose stones. Reuses a 1280 x 1280 single-channel texture. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,AdvancedDisplay,Category="Valley|Mountains",meta=(EditCondition="bTravelDetail"))
+    bool bStoneContactShadows=true;
+
+    /** Move the detail window for a local camera, in actor-local centimetres.
+        Track Actor does this automatically for a walking character. */
+    UFUNCTION(BlueprintCallable,Category="Valley")
+    void UpdateGroundCover(FVector2D LocalXY);
+
+    /** Keep the fixed meadow and the moving grass cells in sync. */
+    UFUNCTION(BlueprintCallable,Category="Valley")
+    void SetGrassShadows(bool Enabled);
+
+    UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Transient,Category="Valley|Mountains")
+    TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> Outcrops;
+
+    /** Exposed, walkable rock along the high crests in Traverse mode. */
+    UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Transient,Category="Valley|Mountains")
+    TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> SummitOutcrops;
+
+    /** Near-view conifers replace the distant treeline during a crossing.
+        Kept separate from the named plants in the river field guide. */
+    UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Transient,Category="Valley|Mountains")
+    TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> Woodland;
+
     /** Rendered range. Terrain Collision includes its rock but excludes the tree line. */
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Transient,Category="Valley")
     TArray<TObjectPtr<UProceduralMeshComponent>> MountainTiles;
@@ -64,7 +103,7 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Valley|Mountains")
     EMountainDetail MountainDetail=EMountainDetail::Valley;
 
-    /** Multiplier on the habitat's natural relief. Does not move the river or trees. */
+    /** Scales mountain relief. In the Highlands it also reshapes the walkable valley and repositions its vegetation. */
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Valley|Mountains",meta=(ClampMin="0.35",ClampMax="1.55"))
     float MountainHeightScale=1.f;
 
@@ -99,7 +138,7 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Valley")
     EValleySeason Season=EValleySeason::Summer;
 
-    /** Collision is optional. SampleSurface avoids a trace for the walk camera. */
+    /** Physics for terrain, permanent rock outcrops and field walls. The demo can walk without physics. */
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Valley")
     bool bTerrainCollision=true;
 
@@ -181,7 +220,14 @@ public:
     UFUNCTION(BlueprintPure, Category="Valley")
     bool SampleSurface(FVector2D LocalXY,float& LandZ,float& WaterZ,float& Moisture,float& Shade) const;
 
+    /** Top of the terrain, fixed crags and walls, in local centimetres.
+        Available with Terrain Collision disabled. Small loose stones never lift the camera. */
+    UFUNCTION(BlueprintPure,Category="Valley")
+    bool SampleWalkingSurface(FVector2D LocalXY,float& FloorZ,bool bIncludeWater=true) const;
+
     virtual void Rebuild() override;
+    virtual int32 GetPatchCount() const override;
+    virtual void Tick(float DeltaSeconds) override;
     virtual void SetWind(FVector2D Direction,float Amplitude,float Rate) override;
     virtual void PostRegisterAllComponents() override;
     void EnsureBuilt();
@@ -189,16 +235,56 @@ public:
 
 protected:
     virtual void BeginPlay() override;
+    virtual bool UsesFixedScatter() const override { return !bHighlands; }
     virtual bool Plant(int32 Index,FVector& Position,FVector& Normal,float& Height,float& Dry) const override;
 
 private:
+    UPROPERTY()
+    TArray<TObjectPtr<UStaticMesh>> RockLibrary;
+    UPROPERTY()
+    TObjectPtr<UMaterialInterface> FellGround;
+    UPROPERTY()
+    TObjectPtr<UMaterialInterface> FellWater;
+    UPROPERTY()
+    TObjectPtr<UMaterialInterface> FellRockMaterial;
+    UPROPERTY()
+    TObjectPtr<UMaterialInterface> FellCrown;
+    UPROPERTY()
+    TObjectPtr<UMaterialInterface> FellHerb;
+    UPROPERTY()
+    TObjectPtr<UMaterialInterface> FellNeedles;
+    UPROPERTY()
+    TObjectPtr<UMaterialInterface> FellBark;
+    UPROPERTY()
+    TObjectPtr<UStaticMesh> TussockMesh;
+    UPROPERTY()
+    TObjectPtr<UMaterialInterface> TussockSurface;
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> LiveTussocks;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> Tussocks;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UGrassBatchComponent>> Sward;
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> Fragments;
+    UPROPERTY(Transient)
+    TObjectPtr<UTexture2D> StoneShade;
+    TSharedPtr<FValleyWindow> Window;
     TSharedPtr<Valley::World> Basin;
     TSharedPtr<Valley::Mountain::RockCache> CachedShape;
     TSharedPtr<Valley::Mountain::Surface> RangeGround;
+    FBox RockBounds=FBox(ForceInit);
+    TArray<FBox> SummitBounds;
     UPROPERTY(Transient)
     TArray<TObjectPtr<UMaterialInstanceDynamic>> Palette;
 
     int32 BuiltSeed=0;
+    bool bBuiltHighlands=false;
+    void BuildOutcrops();
+    void BuildSummitOutcrops(TConstArrayView<FVector> Peaks);
+    void RefreshGroundCover();
+    void SetStoneShade(FVector2D Center,float Reach,bool Bind);
+    void ResetGroundCover();
     void BuildSurfaces();
     void BuildMountains(bool KeepForest=false);
     void BuildGroves();

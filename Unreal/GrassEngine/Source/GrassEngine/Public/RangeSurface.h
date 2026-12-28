@@ -124,7 +124,7 @@ struct Surface
             }
         }
 
-        bool intersect(int wedge,double r,double u,float scale,float& height,Vec& normal) const
+        bool intersect(int wedge,double r,double u,float scale,float& height,Vec& normal,SurfaceNormal mode) const
         {
             const bool join=wedge==Wedges;
             const int start=columns[wedge].triangle;
@@ -158,8 +158,20 @@ struct Surface
             const Vertex& b=points[f.b.id];
             const Vertex& d=points[c.id];
             const double inv=1./(wa+wb+wc);
-            height=float((wa*(a.height*scale)+wb*(b.height*scale)+wc*(d.height*scale))*inv);
-            normal=(a.normal()*float(wa*inv)+b.normal()*float(wb*inv)+d.normal()*float(wc*inv)).unit();
+            // These are the three displayed vertex heights. Reuse the
+            // rounded products for slope as well as barycentric height.
+            const double za=a.height*scale,zb=b.height*scale,zc=d.height*scale;
+            height=float((wa*za+wb*zb+wc*zc)*inv);
+            if(mode==SurfaceNormal::Geometric)
+            {
+                // Subtract in local sector coordinates before rotating, so
+                // a short edge retains its precision even 16 km from home.
+                const Vec ab{float(f.b.r-f.a.r),float(f.b.u-f.a.u),float(zb-za)};
+                const Vec ac{float(c.r-f.a.r),float(c.u-f.a.u),float(zc-za)};
+                const Vec n=faceNormal(ab,ac);
+                normal=turn(number/2,n.x,n.y,n.z);
+            }
+            else normal=(a.normal()*float(wa*inv)+b.normal()*float(wb*inv)+d.normal()*float(wc*inv)).unit();
             return true;
         }
     };
@@ -178,18 +190,19 @@ struct Surface
     // Local metres in the generator, local centimetres in the Unreal mesh.
     bool sample(double x,double y,float& height,Vec& normal) const
     {
-        return lookup(x,y,1.f,height,normal);
+        return lookup(x,y,1.f,height,normal,SurfaceNormal::Smooth);
     }
 
     // Match float(p * 100) on each vertex before interpolation. Rounding
     // only the final height can move a point on a steep face by centimetres.
-    bool sampleCentimetres(double x,double y,float& height,Vec& normal) const
+    bool sampleCentimetres(double x,double y,float& height,Vec& normal,
+                           SurfaceNormal mode=SurfaceNormal::Smooth) const
     {
-        return lookup(x,y,100.f,height,normal);
+        return lookup(x,y,100.f,height,normal,mode);
     }
 
 private:
-    bool lookup(double x,double y,float scale,float& height,Vec& normal) const
+    bool lookup(double x,double y,float scale,float& height,Vec& normal,SurfaceNormal mode) const
     {
         if(!std::isfinite(x) || !std::isfinite(y)) return false;
         const bool eastWest=std::abs(x)>=std::abs(y);
@@ -198,13 +211,13 @@ private:
         const double u=eastWest?(x>=0?y:-y):(y>=0?-x:x);
         const Sector& tile=sectors[face*2+(u>=0)];
         if(tile.count!=Wedges || r<tile.edge*scale || r>last*scale) return false;
-        if(r<first*scale) return tile.intersect(Wedges,r,u,scale,height,normal);
+        if(r<first*scale) return tile.intersect(Wedges,r,u,scale,height,normal,mode);
         const double col=(u<0?Wedges:0)+u/r*Wedges;
         const int k=std::clamp(int(col),0,Wedges-1);
-        if(tile.intersect(k,r,u,scale,height,normal)) return true;
+        if(tile.intersect(k,r,u,scale,height,normal,mode)) return true;
         // A rounded vertex can lie just across the ideal radial boundary.
         const int next=col-k<.5?k-1:k+1;
-        return next>=0 && next<Wedges && tile.intersect(next,r,u,scale,height,normal);
+        return next>=0 && next<Wedges && tile.intersect(next,r,u,scale,height,normal,mode);
     }
 };
 }

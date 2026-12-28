@@ -81,7 +81,7 @@ void AValleyWalker::Weather()
     const float Distances[]={8.7f,16.6f,13.7f,10.7f,10.1f,7.6f,14.1f,6.9f};
     // Keep the wind axis and the sky camera anchored to the valley when
     // the player changes only the shape of a cloud.
-    const float Yaw=91.f+13.f*(GrassModel::random01(uint32(DefaultCloudSeed(Field->Seed)),121)-.5f);
+    const float Yaw=(Field->bHighlands?-96.f:91.f)+13.f*(GrassModel::random01(uint32(DefaultCloudSeed(Field->Seed)),121)-.5f);
     const FTransform Transform(FRotator(0,Yaw,0),FVector::ZeroVector);
     const bool NewSky=!Sky.IsValid();
     if(NewSky)
@@ -89,12 +89,13 @@ void AValleyWalker::Weather()
                                                            ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
     else Sky->SetActorTransform(Transform);
     if(!Sky.IsValid()) return;
-    Sky->BaseAltitudeKm=Altitudes[CloudKind];
-    Sky->DistanceKm=Distances[CloudKind];
+    const bool ValleyBanks=Field->bHighlands && CloudKind==int(EGrassCloud::Cumulus);
+    Sky->BaseAltitudeKm=ValleyBanks?1.72f:Altitudes[CloudKind];
+    Sky->DistanceKm=ValleyBanks?10.6f:Distances[CloudKind];
     Sky->Quality=EGrassCloudQuality(CloudQuality);
     Sky->Seed=Key;
     Sky->Family=EGrassCloud(CloudKind);
-    Sky->Size=CloudKind==7?.325f:1.f;
+    Sky->Size=CloudKind==7?.325f:ValleyBanks?.81f:1.f;
     const float Gains[]={.59f,.45f,.54f,.57f,.39f,.52f,.38f,.34f};
     const float High[]={.49f,.46f,.62f,.35f,.28f,.37f,.47f,0.f};
     Sky->HighWisps=CloudQuality==0?0:High[CloudKind];

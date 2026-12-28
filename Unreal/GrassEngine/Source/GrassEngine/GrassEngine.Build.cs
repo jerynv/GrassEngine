@@ -6,7 +6,7 @@ public class GrassEngine : ModuleRules
     {
         PCHUsage = PCHUsageMode.NoPCHs;
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "ProceduralMeshComponent" });
-        PrivateDependencyModuleNames.AddRange(new[] { "InputCore", "RenderCore", "RHI", "GrassCloudShaders" });
+        PrivateDependencyModuleNames.AddRange(new[] { "InputCore", "PhysicsCore", "Chaos", "RenderCore", "RHI", "GrassCloudShaders" });
         if (target.bBuildEditor)
         {
             PrivateDependencyModuleNames.Add("ImageCore");

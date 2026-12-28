@@ -198,8 +198,10 @@ def record(b):
 
 def ranges(b):
     assert len(b.mountain_tiles)==8
+    collision = (u.CollisionEnabled.QUERY_AND_PHYSICS if b.get_editor_property('terrain_collision')
+                 else u.CollisionEnabled.NO_COLLISION)
     assert all(m.get_owner()==b and m.get_num_sections()==2 and
-               m.get_collision_enabled()==u.CollisionEnabled.NO_COLLISION for m in b.mountain_tiles)
+               m.get_collision_enabled()==collision for m in b.mountain_tiles)
     assert b.timber_triangles>0
     return b.mountain_triangles,b.timber_triangles,b.highest_summit_metres
 
@@ -299,10 +301,140 @@ for x,y in [(-1243,872),(1621,143),(-392,-425),(8223,-2015),
     probe = u.SystemLibrary.line_trace_single_for_objects(world,u.Vector(x,y,650000),u.Vector(x,y,-120000),
         [u.ObjectTypeQuery.ECC_WORLD_STATIC],True,[],u.DrawDebugTrace.NONE,True)
     assert probe,(x,y)
-    z = basin.sample_surface(u.Vector2D(x,y))[0]
+    xy = u.Vector2D(x,y)
+    z = basin.sample_walking_surface(xy,False)
+    assert z >= basin.sample_surface(xy)[0]
     hit = probe.to_tuple()[4]
     assert abs(hit.z-z)<.1,(x,y,hit,z)
 u.log('VALLEY_CHECK new actor, asset defaults, collision traces and triangle agreement')
+assert len(basin.woodland)==3 and all(g.get_instance_count()>0 for g in basin.woodland)
+assert all(g.get_collision_enabled()==u.CollisionEnabled.NO_COLLISION for g in basin.woodland)
+basin.update_ground_cover(u.Vector2D(93100,70551))
+assert basin.get_patch_count()>=baseline[1][-1]
+basin.set_editor_property('mountain_detail',u.MountainDetail.TRAVERSE)
+def ridge_contacts(scale):
+    basin.set_editor_property('mountain_height_scale',scale)
+    basin.rebuild_mountains()
+    peak = basin.summit_metres
+    assert abs(peak.z-basin.highest_summit_metres)<.001
+    basin.update_ground_cover(u.Vector2D(100*peak.x,100*peak.y))
+    attached = []
+    for group in basin.summit_outcrops:
+        n = group.get_instance_count()
+        assert n>0
+        for i in range(0,n,max(1,n//12)):
+            root = group.get_instance_transform(i).translation
+            xy = u.Vector2D(root.x,root.y)
+            land = basin.sample_surface(xy)[0]
+            assert -.25 < land-root.z < 480,(root,land)
+            attached.append((root.x,root.y,root.z))
+    return (peak.z,attached)
+full_height = ridge_contacts(1.)
+lower = ridge_contacts(.73)
+assert lower[0]<full_height[0] and lower[1]!=full_height[1]
+assert ridge_contacts(1.)==full_height
+u.log('VALLEY_CHECK summit rocks followed two changes of relief and returned to their original positions')
+basin.set_editor_property('highlands',True)
+basin.set_editor_property('mountain_detail',u.MountainDetail.TRAVERSE)
+basin.generate(1337)
+assert basin.region_name()=='Highlands' and basin.reach_name()=='Glacial lake'
+assert basin.mountain_triangles>0 and not basin.timber_triangles
+assert len(basin.outcrops)==12 and all(g.get_instance_count()>0 for g in basin.outcrops)
+assert all(g.get_instance_count()==0 for g in basin.woodland)
+assert basin.trees>0 and basin.herbs>0 and basin.shrubs>0
+assert not basin.grass.get_instance_count() and not basin.seed_heads.get_instance_count()
+assert basin.sample_surface(u.Vector2D(-39000.,0.))[0]<-1000.
+assert basin.sample_surface(u.Vector2D(-39000.,0.))[1]==0
+peak = basin.summit_metres
+assert abs(peak.z-basin.highest_summit_metres)<.001
+trace_points = ((751.,-11024.),(30876.,27062.),(41048.,37465.),(59532.,31248.),
+                (53958.,56941.),(79490.,82000.),(-156710.,30560.),(381975.,-466231.),
+                (peak.x*100+414.,peak.y*100-333.),(peak.x*100-1258.,peak.y*100+774.))
+stops = {}
+for x,y in (*trace_points,*reversed(trace_points)):
+    here = u.Vector2D(x,y)
+    basin.update_ground_cover(here)
+    probe = u.SystemLibrary.line_trace_single_for_objects(world,u.Vector(x,y,650000),u.Vector(x,y,-120000),
+        [u.ObjectTypeQuery.ECC_WORLD_STATIC],True,[],u.DrawDebugTrace.NONE,True)
+    z = basin.sample_walking_surface(here,False)
+    assert z >= basin.sample_surface(here)[0]
+    assert probe and abs(probe.to_tuple()[4].z-z)<.1, (x,y,z,probe)
+    current = z,basin.get_patch_count()
+    if (x,y) in stops:
+        assert current==stops[x,y]
+    stops[x,y] = current
+assert all(stops[point][1]>0 for point in trace_points[:6])
+# Both vegetation scales respond to the same actor, and toggling the
+# middle distance must leave the near blades and the surface untouched.
+here = u.Vector2D(*trace_points[1])
+with_tufts = stops[trace_points[1]][1]
+basin.set_editor_property('distant_tufts',False)
+basin.update_ground_cover(here)
+assert 0 < basin.get_patch_count() < with_tufts
+basin.set_editor_property('distant_tufts',True)
+basin.update_ground_cover(here)
+assert basin.get_patch_count()==with_tufts
+assert u.GrassAssetBuilder.triangles(u.load_asset('/GrassEngine/Valley/SM_Tussock'),0)==20
+# Look at actual near grass on the cliff, including the places where
+# a shelf carries a root several metres above the bare terrain.
+basin.update_ground_cover(u.Vector2D(53600,13500))
+shelves = 0
+for tile in basin.get_components_by_class(basin.grass.get_class()):
+    for i in range(0,tile.get_instance_count(),5):
+        tuft = tile.get_instance_transform(i)
+        p = tuft.translation
+        xy = u.Vector2D(p.x,p.y)
+        if p.z < basin.sample_surface(xy)[0]+30:
+            continue
+        z = basin.sample_walking_surface(xy,False)
+        assert abs(z-p.z-2.9)<.2,(xy,z,p.z)
+        q = tuft.rotation
+        assert 1-2*(q.x*q.x+q.y*q.y)>.729
+        shelves += 1
+assert shelves>20,shelves
+u.log(f'VALLEY_CHECK {shelves} grass roots on upward facing rock shelves')
+# Sample several seeded copies of each solid, including pitched sections of
+# wall and overlapping crags. Check both the height query and a physics ray.
+assert basin.sample_walking_surface(u.Vector2D(-39000,0))==0
+assert basin.sample_walking_surface(u.Vector2D(-39000,0),False)<-1000
+assert basin.sample_walking_surface(u.Vector2D(1.7e6,0)) is None
+walkable = []
+assert len(basin.summit_outcrops)==5
+for k,group in enumerate([*basin.outcrops,*basin.summit_outcrops]):
+    assert group.get_instance_count()>0
+    assert group.get_collision_enabled()==u.CollisionEnabled.QUERY_AND_PHYSICS
+    mesh = group.get_editor_property('static_mesh')
+    counts = [u.GrassAssetBuilder.triangles(mesh,i) for i in range(3)]
+    assert counts[0]>counts[1]>=counts[2]>0
+    raised = 0
+    for j in range(10):
+        p = group.get_instance_transform(group.get_instance_count()*(2*j+1)//20).translation
+        xy = u.Vector2D(p.x,p.y)
+        baseline_z = basin.sample_surface(xy)[0]
+        z = basin.sample_walking_surface(xy,False)
+        probe = u.SystemLibrary.line_trace_single_for_objects(world,u.Vector(p.x,p.y,baseline_z+5000),
+            u.Vector(p.x,p.y,baseline_z-100),[u.ObjectTypeQuery.ECC_WORLD_STATIC],False,
+            [],u.DrawDebugTrace.NONE,True)
+        assert probe and abs(probe.to_tuple()[4].z-z)<.1, (k,j,xy,z,baseline_z,probe)
+        if z>baseline_z+2:
+            walkable.append((xy,z))
+            raised += 1
+    assert raised>0,(k,raised)
+basin.set_editor_property('terrain_collision',False)
+basin.generate(1337)
+assert all(g.get_collision_enabled()==u.CollisionEnabled.NO_COLLISION for g in [*basin.outcrops,*basin.summit_outcrops])
+for xy,z in walkable:
+    assert abs(basin.sample_walking_surface(xy,False)-z)<.1,(xy,z)
+u.log(f'VALLEY_CHECK 170 stone traces, {len(walkable)} raised contacts replayed without physics')
+basin.set_editor_property('terrain_collision',True)
+basin.set_grass_shadows(False)
+basin.set_grass_shadows(True)
+basin.set_editor_property('highlands',False)
+basin.set_editor_property('mountain_detail',u.MountainDetail.VALLEY)
+basin.generate(1337)
+assert record(basin)==baseline
+assert all(not g.get_instance_count() for g in basin.summit_outcrops)
+u.log('VALLEY_CHECK Highland collision, shore, pasture, ridge, outer range and return passed')
 if '-ValleyRoundTrip' in u.SystemLibrary.get_command_line():
     # Only the disposable extraction created by check_release.py gets this marker.
     root = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))

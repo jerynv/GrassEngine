@@ -10,7 +10,7 @@ class ARiverValley;
 class AGrassCloudSky;
 class UCameraComponent;
 class FValleyCapture;
-enum class EValleyRoute : uint8 { River, Habitats, Peaks, Weather };
+enum class EValleyRoute : uint8 { River, Habitats, Peaks, Weather, Highlands };
 
 UCLASS(NotPlaceable,NotBlueprintable)
 class AValleyHUD final : public AHUD
@@ -51,11 +51,15 @@ private:
     FString Typed,Toast;
     float Timer=7;
     void Move();
+    void SwitchLandscape(bool Highlands);
+    void Trail(float X);
+    bool bFollowPath=false;
     void Place(int32 Number,float Motion=0);
     static constexpr int TourLength=7;
     static constexpr int JourneyLength=12;
     static constexpr int SummitLength=5;
     static constexpr int WeatherLength=8;
+    static constexpr int HighlandLength=5;
     EValleyRoute Route=EValleyRoute::River;
     float PathHeight=-1;
     float TourTime=-1;

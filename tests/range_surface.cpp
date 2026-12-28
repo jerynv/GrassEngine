@@ -35,6 +35,16 @@ struct Exercise
         {
             maxCm=std::max(maxCm,std::abs(height-z)*.01);
             assert(maxCm<.0005);
+            if(wa>0 && wb>0 && wc>0)
+            {
+                Vec contact{};
+                float floor=0;
+                assert(ground.sampleCentimetres(x,y,floor,contact,SurfaceNormal::Geometric));
+                assert(floor==height && contact.z>0);
+                const Vec one=b.p*100.f-a.p*100.f,two=c.p*100.f-a.p*100.f;
+                assert(std::abs(contact.dot(one.unit()))<.0001f);
+                assert(std::abs(contact.dot(two.unit()))<.0001f);
+            }
         }
         const Vec expected=(a.normal*float(wa)+b.normal*float(wb)+c.normal*float(wc)).unit();
         const Vec delta=normal-expected;

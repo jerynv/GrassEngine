@@ -16,6 +16,38 @@ inline float timber(const Course& river,float x,float y,float z,float bank,float
            ramp(height,83.f,z-130*(patch-.5f));
 }
 
+// Real trees take over below the range of the distant silhouette. The
+// same density field shapes both. Independent addresses keep the forest
+// intact when the camera or the mountain simplifier changes.
+constexpr int StandSlots[]={Fir*Variants,Fir*Variants+1,Pine*Variants+2};
+constexpr int StandTypes=int(sizeof(StandSlots)/sizeof(StandSlots[0]));
+
+template<class Place>
+void forestFloor(const World& world,Place place)
+{
+    const auto& river=world.river;
+    constexpr float stride=11.6f;
+    for(int j=-169;j<169;++j) for(int i=-169;i<169;++i)
+    {
+        const uint32_t key=address(i,j,river.seed+12546u);
+        auto rnd=[key](int lane){return random01(key,lane);};
+        const float x=(i+.08f+.84f*rnd(0))*stride;
+        const float y=(j+.08f+.84f*rnd(1))*stride;
+        const float r=length(x,y);
+        if(r>1940.f || std::max(std::abs(x),std::abs(y))<163.f) continue;
+        const auto s=world.site(x,y);
+        if(s.bank<5 || s.land>449 || s.normal.z<.54f)continue;
+        const float growth=timber(river,x,y,s.land,s.bank,s.normal.z)*ramp(1934,1741,r);
+        if(rnd(2)>growth*.89f)continue;
+        const int kind=rnd(3)<.42f?0:rnd(3)<.74f?1:2;
+        const float size=(.45f+.71f*rnd(4))*(1-.18f*ramp(114,365,s.land));
+        const int slot=StandSlots[kind];
+        place(kind,Individual{{x,y,s.land},{size,size,size*(.92f+.26f*rnd(5))},
+               GrassModel::Tau*rnd(6),.61f+.39f*rnd(7),rnd(8),s.wet,familyOf(slot),
+               size<.65f?Sapling:Mature,slot});
+    }
+}
+
 struct Crown
 {
     Vec p,normal;

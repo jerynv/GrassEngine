@@ -2,6 +2,7 @@
 #include "RiverValley.h"
 #include "GrassCloudSky.h"
 #include "MountainModel.h"
+#include "Highlands.h"
 #include "Camera/CameraComponent.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Engine/World.h"
@@ -40,6 +41,14 @@ void ARiverValleyGameMode::InitGame(const FString& Map,const FString& Options,FS
         int32 Camera=0;
         if(FParse::Value(FCommandLine::Get(),TEXT("ValleyView="),Camera) && Camera>=13)
             It->MountainViewHeightMetres=1800;
+        if(Camera>=15 && Camera<=19)
+        {
+            It->bHighlands=true;
+            It->MountainDetail=EMountainDetail::Traverse;
+        }
+        if(Camera>=20) It->MountainDetail=EMountainDetail::Traverse;
+        if(FParse::Param(FCommandLine::Get(),TEXT("ValleyNoTufts"))) It->bDistantTufts=false;
+        if(FParse::Param(FCommandLine::Get(),TEXT("ValleyNoStoneContacts"))) It->bStoneContactShadows=false;
         int32 Topology=0;
         if(FParse::Value(FCommandLine::Get(),TEXT("ValleyRange="),Topology))
             It->MountainDetail=EMountainDetail(FMath::Clamp(Topology,0,3));
@@ -85,16 +94,18 @@ void AValleyWalker::BeginPlay()
     LightValley();
     Field->AddTickPrerequisiteActor(this);
     Field->TrackActor(this);
+    if(Field->bHighlands) View=16;
     FParse::Value(FCommandLine::Get(),TEXT("ValleyView="),View);
-    Place(FMath::Clamp(View,0,14));
+    Place(FMath::Clamp(View,0,22));
     int32 Species=-1, Age=-1;
     if(FParse::Value(FCommandLine::Get(),TEXT("ValleySpecies="),Species))
     {
         FParse::Value(FCommandLine::Get(),TEXT("ValleyStage="),Age);
         if(!Survey(Species,Age)) UE_LOG(LogTemp,Error,TEXT("Requested plant is absent or dormant."));
     }
-    Toast=View>=13?TEXT("Z   Weather     Space   Altitude     Enter   Sky tour     C   Controls"):
-        TEXT("WASD   Walk     O   Peaks     Space   Sky     C   Controls");
+    Toast=Field->bHighlands?TEXT("1–4   Shore to ridge     O   Next stop     Tab   River     C   Controls"):
+        View>=13?TEXT("Z   Weather     Space   Altitude     Enter   Sky tour     C   Controls"):
+        TEXT("WASD   Walk     O   Peaks     Tab   Highlands     Space   Sky     C   Controls");
 #if !UE_BUILD_SHIPPING
     StartCapture();
 #endif
@@ -130,7 +141,13 @@ void AValleyWalker::LightValley()
         {-14,-28,2.61f,1.71f,.029f,.32f,1950,{1,.84f,.69f,1},{.71f,.79f,.92f,1},{.33f,.41f,.49f,1}},
         {-31,-49,.56f,1.36f,.022f,.45f,2000,{.45f,.62f,1,1},{.36f,.52f,.85f,1},{.12f,.21f,.42f,1}}
     };
-    const auto& L=Options[AppliedLight-1];
+    auto L=Options[AppliedLight-1];
+    if(Field->bHighlands)
+    {
+        L.Yaw+=74.f;
+        if(AppliedLight==1)
+            L={-15,59,5.52f,1.98f,.00432f,.141f,13800,{1,.895f,.761f,1},{1,.98f,1,1},{.66f,.68f,.69f,1}};
+    }
     for(TActorIterator<ADirectionalLight> It(GetWorld());It;++It)
     {
         It->SetActorRotation(FRotator(L.Pitch,L.Yaw,0));
@@ -142,8 +159,9 @@ void AValleyWalker::LightValley()
             Sun->CloudShadowMapResolutionScale=CloudQuality==2?.7f:.375f;
             Sun->CloudShadowRaySampleCountScale=CloudQuality==2?2.f:1.f;
             Sun->CloudShadowExtent=18;
-            Sun->CloudShadowStrength=Storm?.74f:.46f;
-            Sun->CloudShadowOnSurfaceStrength=.9f;
+            Sun->CloudShadowStrength=Storm?.74f:Field->bHighlands?.214f:.46f;
+            Sun->SetDynamicShadowDistanceMovableLight(Field->bHighlands?12200.f:4800.f);
+            Sun->CloudShadowOnSurfaceStrength=Field->bHighlands && !Storm?.26f:.9f;
             Sun->CloudShadowOnAtmosphereStrength=.48f;
             Sun->MarkRenderStateDirty();
         }
@@ -164,6 +182,11 @@ void AValleyWalker::LightValley()
     {
         It->GetComponent()->SetFogDensity(L.Mist);
         It->GetComponent()->SetFogHeightFalloff(L.Falloff);
+        // The shallow layer in the river basin is almost fully below
+        // the observer at altitude. A much deeper, thinner haze carries
+        // distant mountains into the sky on both sides of the horizon.
+        It->GetComponent()->SetSecondFogHeightFalloff(.0054f);
+        It->GetComponent()->SetSecondFogDensity(Field->bHighlands?.00031f:.00064f);
         It->GetComponent()->SetStartDistance(L.Start);
         It->GetComponent()->SetFogInscatteringColor(L.Haze);
     }
@@ -178,12 +201,36 @@ FString AValleyWalker::LightName() const
 
 void AValleyWalker::Move()
 {
-    float Ground,Water,Wet,Shade;
-    if(!Field->SampleSurface(XY*100.,Ground,Water,Wet,Shade)) return;
-    SetActorLocation(FVector(100*XY.X,100*XY.Y,Water));
+    float Floor;
+    if(!Field->SampleWalkingSurface(XY*100.,Floor)) return;
+    SetActorLocation(FVector(100*XY.X,100*XY.Y,Floor));
     Eye->SetRelativeLocation(FVector(0,0,bMap?16800:Elevation*100));
     Eye->SetWorldRotation(FRotator(bMap?-89.9f:Tilt,bMap?90:Heading,0));
     Eye->SetFieldOfView(bMap?77:Lens);
+    Field->UpdateGroundCover(XY*100.);
+}
+
+void AValleyWalker::SwitchLandscape(bool Highlands)
+{
+    if(Field->bHighlands==Highlands) return;
+    Field->bHighlands=Highlands;
+    // The valley optimisation may omit the far side of a peak. Keep it
+    // present once the player can travel along either side of the skyline.
+    if(Field->MountainDetail==EMountainDetail::Valley)
+        Field->MountainDetail=EMountainDetail::Traverse;
+    Field->MountainViewHeightMetres=FMath::Max(Field->MountainViewHeightMetres,1800.f);
+    Field->Rebuild();
+    bGuide=bFollowPath=bMap=false;
+    Focus=-1;
+    LightValley();
+}
+
+void AValleyWalker::Trail(float X)
+{
+    const auto& W=*Field->GetBasin();
+    const Valley::Fell::Shape Land(W.river,Field->MountainHeightScale);
+    XY=FVector2D(X,Land.pathY(X));
+    Move();
 }
 
 void AValleyWalker::Place(int32 Number,float Motion)
@@ -191,6 +238,7 @@ void AValleyWalker::Place(int32 Number,float Motion)
     const auto& W=*Field->GetBasin();
     const auto& River=W.river;
     bMap=false;
+    bFollowPath=false;
     View=Number;
     Focus=-1;
     Lens=70;
@@ -199,7 +247,74 @@ void AValleyWalker::Place(int32 Number,float Motion)
         const float Lift=Valley::Mountain::Profiles[River.region].lift*Field->MountainHeightScale;
         return FMath::RadiansToDegrees(FMath::Atan(.39f*Lift));
     };
-    if(Number==0)
+    if(Number>=15 && Number<=19)
+    {
+        const Valley::Fell::Shape Land(River,Field->MountainHeightScale);
+        // Four stops on a continuous, walkable east shore. Only the final
+        // view lifts away from the footpath for a view along the escarpment.
+        if(Number==15)
+        {
+            const float Y=-108-7*Motion;
+            XY=FVector2D(Land.shore(Y)+8.55f,Y);
+            Elevation=2.48f;
+            Heading=-86.f+1.6f*Motion;
+            Tilt=-6.3f;
+            Lens=77;
+        }
+        else if(Number==16)
+        {
+            const float X=311-7*Motion;
+            XY=FVector2D(X,Land.pathY(X));
+            Heading=-126+4*Motion;
+            Tilt=-8.7f;
+            Elevation=3.32f;
+            Lens=73;
+        }
+        else if(Number==17)
+        {
+            const float X=414-11*Motion;
+            XY=FVector2D(X,Land.pathY(X)+18);
+            Heading=-134+7*Motion;
+            Tilt=-11.f;
+            Elevation=2.06f;
+            Lens=71;
+        }
+        else if(Number==18)
+        {
+            // Fly along the fracture instead of bobbing over each ledge.
+            const float Y=139-8*Motion;
+            XY=FVector2D(Land.escarpment(Y),Y);
+            Heading=-112+2*Motion;
+            Tilt=-17.f;
+            Elevation=19.f;
+            float Mid,Here;
+            if(Field->SampleWalkingSurface(FVector2D(Land.escarpment(135),135)*100.,Mid) &&
+               Field->SampleWalkingSurface(XY*100.,Here))
+                Elevation=FMath::Max(6.f,Elevation+.01f*(Mid-Here));
+            Lens=74;
+        }
+        else
+        {
+            const float X=21+774*Motion;
+            XY=FVector2D(X,Land.pathY(X));
+            Heading=-125;
+            Tilt=-10;
+            Elevation=1.72f;
+            Lens=75;
+        }
+    }
+    else if(Number>=20 && Number<=22)
+    {
+        const FVector2D Crest(Field->SummitMetres);
+        const FVector2D Axis=Crest.GetSafeNormal();
+        const double Radius=Number==20?931.:Number==21?Crest.Size()*.87:Crest.Size()-.85;
+        XY=Axis*Radius+FVector2D(Axis.Y,-Axis.X)*(Motion*14.);
+        Heading=FMath::RadiansToDegrees(FMath::Atan2(Axis.Y,Axis.X))+(Number==22?174.5f:Number==21?109.f:0.f);
+        Tilt=Number==20?3.f:Number==21?-14.f:-18.f;
+        Elevation=Number==20?4.f:Number==21?12.f:3.5f;
+        Lens=Number==22?73:76;
+    }
+    else if(Number==0)
     {
         const auto R=River.reach(River.focusY);
         const bool Falls=River.form==Valley::Rapids;
@@ -327,6 +442,29 @@ void AValleyWalker::Place(int32 Number,float Motion)
 
 void AValleyWalker::TourView(int32 Cut,float Motion,EValleyRoute Trip)
 {
+    if(Trip==EValleyRoute::Highlands)
+    {
+        // Pass through the first gate on foot, then look back along
+        // the route from the woods, open moor and ridge.
+        constexpr int Stops[]={15,19,16,17,18};
+        static_assert(UE_ARRAY_COUNT(Stops)==HighlandLength);
+        Place(Stops[Cut],Cut==1?(.009f+.012f*Motion):Motion);
+        if(Cut==1)
+        {
+            const Valley::Fell::Shape Land(Field->GetBasin()->river,Field->MountainHeightScale);
+            float Z=0;
+            for(int K=-5;K<=5;++K)
+            {
+                const float X=float(XY.X)+K*.69f;
+                Z+=(6-FMath::Abs(K))*Field->GetBasin()->site(X,Land.pathY(X)).land;
+            }
+            Heading=44-3*Motion;
+            Tilt=5;
+            Elevation=2.06f+Z/36.f-Field->GetBasin()->site(XY.X,XY.Y).land;
+            Move();
+        }
+        return;
+    }
     if(Trip==EValleyRoute::Weather) { WeatherView(Cut,Motion); return; }
     if(PreviewCloudSeed.IsSet())
     {
@@ -540,6 +678,7 @@ bool AValleyWalker::Survey(int32 Family,int32 Age)
             }
             if(Cost<Best)
             {
+                bFollowPath=false;
                 XY=Start;
                 Origin=Center;
                 Elevation=EyeLevel;
@@ -642,6 +781,15 @@ void AValleyWalker::ReadInput(APlayerController& PC,float Dt)
     const auto Tap=[&](FKey Key){return PC.WasInputKeyJustPressed(Key);};
     const FKey Digits[]={EKeys::Zero,EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,
                          EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine};
+    if(!bTyping && Tap(EKeys::Tab))
+    {
+        TourTime=-1;
+        SwitchLandscape(!Field->bHighlands);
+        Place(Field->bHighlands?16:10);
+        Notify(Field->bHighlands?TEXT("1–4   Viewpoints     5   Follow path     I   Tour     Tab   River"):
+                                 TEXT("O   Mountain views     Tab   Highlands"));
+        return;
+    }
     if(!bTyping && Tap(EKeys::K))
     {
         LightMode=(LightMode+1)%9;
@@ -650,9 +798,11 @@ void AValleyWalker::ReadInput(APlayerController& PC,float Dt)
     }
     if(!bTyping && (Tap(EKeys::L) || Tap(EKeys::U) || Tap(EKeys::I) || Tap(EKeys::Enter)))
     {
-        const auto Trip=Tap(EKeys::Enter)?EValleyRoute::Weather:Tap(EKeys::I)?EValleyRoute::Peaks:
+        const auto Trip=Tap(EKeys::Enter)?EValleyRoute::Weather:Tap(EKeys::I)?
+            (Field->bHighlands?EValleyRoute::Highlands:EValleyRoute::Peaks):
             Tap(EKeys::U)?EValleyRoute::Habitats:EValleyRoute::River;
         TourTime=TourTime<0 || Route!=Trip?0.f:-1.f;
+        if(Trip==EValleyRoute::River || Trip==EValleyRoute::Habitats) SwitchLandscape(false);
         Route=Trip;
         bGuide=bControls=false;
         Timer=0;
@@ -663,13 +813,13 @@ void AValleyWalker::ReadInput(APlayerController& PC,float Dt)
         if(Tap(EKeys::B) || Tap(EKeys::Comma) || Tap(EKeys::Period) ||
            Tap(EKeys::Z) || Tap(EKeys::SpaceBar) || Tap(EKeys::Hyphen) || Tap(EKeys::Equals) || Tap(EKeys::K) || Tap(EKeys::Y) || Tap(EKeys::G) || Tap(EKeys::C) || Tap(EKeys::N) || Tap(EKeys::P) || Tap(EKeys::T) ||
            Tap(EKeys::W) || Tap(EKeys::A) || Tap(EKeys::S) || Tap(EKeys::D) || Tap(EKeys::R) || Tap(EKeys::F) ||
-           Tap(EKeys::O) || Tap(EKeys::H) || Tap(EKeys::M) || Tap(EKeys::LeftBracket) || Tap(EKeys::RightBracket) || Tap(EKeys::J))
+           Tap(EKeys::O) || Tap(EKeys::End) || Tap(EKeys::H) || Tap(EKeys::M) || Tap(EKeys::LeftBracket) || Tap(EKeys::RightBracket) || Tap(EKeys::J))
             TourTime=-1;
         for(auto D:Digits) if(Tap(D)) TourTime=-1;
         if(TourTime>=0)
         {
             const float Step=TourTime/3.6f;
-            const int Cuts=Route==EValleyRoute::Weather?WeatherLength:Route==EValleyRoute::Peaks?SummitLength:
+            const int Cuts=Route==EValleyRoute::Highlands?HighlandLength:Route==EValleyRoute::Weather?WeatherLength:Route==EValleyRoute::Peaks?SummitLength:
                 Route==EValleyRoute::Habitats?JourneyLength:TourLength;
             TourView(int32(Step)%Cuts,Step-FMath::FloorToFloat(Step),Route);
             TourTime=FMath::Fmod(TourTime+Dt,3.6f*Cuts);
@@ -725,6 +875,7 @@ void AValleyWalker::ReadInput(APlayerController& PC,float Dt)
     if(Tap(EKeys::Y))
     {
         // Advance by region while keeping the selected world reproducible via G.
+        if(Field->bHighlands){ SwitchLandscape(false); Place(10); }
         Choose(Field->NextHabitatSeed());
         Notify(TEXT("Y   Next habitat       0   Lower river       K   Lighting"));
     }
@@ -734,7 +885,7 @@ void AValleyWalker::ReadInput(APlayerController& PC,float Dt)
     {
         Field->SetSeason(EValleySeason((int32(Field->Season)+1)%4));
         LightValley();
-        if(View>=13 && !bMap) Place(View);
+        if((View==13 || View==14) && !bMap) Place(View);
         if(Focus>=0 && !VisibleSpecies(Field->GetBasin()->plants[Focus].family)) Browse(1);
         Notify(TEXT("T   Change season"));
     }
@@ -756,11 +907,44 @@ void AValleyWalker::ReadInput(APlayerController& PC,float Dt)
         }
         bGuide=bControls=false;
         if(Tap(EKeys::SpaceBar)) Place(View==13?14:13);
-        else if(View>=13 && !ShapeStep) Place(View);
+        else if((View==13 || View==14) && !ShapeStep) Place(View);
         const FString Shape=CloudKind<8?FString::Printf(TEXT("    /    Cloud seed %d"),CloudSeed()):FString();
         Notify(WeatherName()+Shape+TEXT("       Z   Weather       Shift Z   Auto       K   Light"));
     }
-    if(Tap(EKeys::O))
+    if(Tap(EKeys::End))
+    {
+        if(Field->MountainTriangles>0)
+        {
+            bGuide=false;
+            Place(View==20?21:View==21?22:20);
+            Notify(View==20?TEXT("Foothills     End   Continue"):View==21?
+                TEXT("Upper slope     End   Summit"):TEXT("Summit     R   Return"));
+        }
+        else Notify(TEXT("Mountain detail is off"));
+    }
+    if(Field->bHighlands)
+    {
+        int Stop=Tap(EKeys::O)?(View>=15 && View<18?View+1:15):0;
+        for(int K=1;K<=4;++K) if(Tap(Digits[K])) Stop=14+K;
+        if(Tap(EKeys::R) || Tap(Digits[0])) Stop=15;
+        if(Stop)
+        {
+            bGuide=false;
+            Place(Stop);
+            const TCHAR* Names[]={TEXT("Loch shore"),TEXT("Pastures"),TEXT("Bracken moor"),TEXT("High crags")};
+            Notify(FString::Printf(TEXT("%s     O   Next stop     5   Follow path"),Names[Stop-15]));
+        }
+        if(Tap(Digits[5]))
+        {
+            bGuide=false;
+            Place(19);
+            bFollowPath=true;
+            Heading=47;
+            Tilt=6;
+            Notify(TEXT("W / S   Follow path     A / D   Leave path"));
+        }
+    }
+    else if(Tap(EKeys::O))
     {
         bGuide=false;
         Place(View==10?11:View==11?12:10);
@@ -775,9 +959,12 @@ void AValleyWalker::ReadInput(APlayerController& PC,float Dt)
     if(Tap(EKeys::RightBracket)) Browse(1);
     if(Tap(EKeys::LeftBracket)) Browse(-1);
     if(Tap(EKeys::J)) AdvanceStage();
-    if(Tap(EKeys::R)) { Place(1); Notify(TEXT("Riverbank")); }
-    if(Tap(Digits[0])) { Place(0); bGuide=false; Notify(Field->ReachName()); }
-    for(int K=1;K<10;++K) if(Tap(Digits[K])) { Place(K); Notify(Focus>=0?GuideLabel():SpecimenInfo()); }
+    if(!Field->bHighlands)
+    {
+        if(Tap(EKeys::R)) { Place(1); Notify(TEXT("Riverbank")); }
+        if(Tap(Digits[0])) { Place(0); bGuide=false; Notify(Field->ReachName()); }
+        for(int K=1;K<10;++K) if(Tap(Digits[K])) { Place(K); Notify(Focus>=0?GuideLabel():SpecimenInfo()); }
+    }
     if(Tap(EKeys::B))
     {
         bWind=!bWind;
@@ -788,9 +975,7 @@ void AValleyWalker::ReadInput(APlayerController& PC,float Dt)
     if(Tap(EKeys::V))
     {
         bShadow=!bShadow;
-        Field->bCastGrassShadows=bShadow;
-        Field->Grass->SetCastShadow(bShadow);
-        Field->SeedHeads->SetCastShadow(bShadow);
+        Field->SetGrassShadows(bShadow);
         Notify(bShadow?TEXT("Grass shadows on"):TEXT("Grass shadows off"));
     }
     if(Tap(EKeys::X))
@@ -811,13 +996,22 @@ void AValleyWalker::ReadInput(APlayerController& PC,float Dt)
         Tilt=FMath::Clamp(Tilt+Y*.14f+Axis(EKeys::Up,EKeys::Down)*62*Dt,-89.f,78.f);
     }
     const bool Fast=PC.IsInputKeyDown(EKeys::LeftShift);
-    const float Climb=View>=13?FMath::Max(12.f,Elevation*.34f)*(Fast?2.6f:1.f):Fast?13.f:1.6f+Elevation*.43f;
+    const float Climb=(View==13 || View==14)?FMath::Max(12.f,Elevation*.34f)*(Fast?2.6f:1.f):Fast?13.f:1.6f+Elevation*.43f;
     Elevation=FMath::Clamp(Elevation+Axis(EKeys::E,EKeys::Q)*Dt*Climb,.34f,View>=13?1750.f:210.f);
     const float Speed=(bMap?24.f:FMath::Clamp(Elevation*1.23f,2.51f,31.f))*(Fast?3.2f:1.f);
     float S,C;
     FMath::SinCos(&S,&C,FMath::DegreesToRadians(bMap?90.f:Heading));
     const float U=Axis(EKeys::W,EKeys::S),V=Axis(EKeys::D,EKeys::A);
     if(U!=0 || V!=0) Focus=-1;
+    if(V!=0 || bMap) bFollowPath=false;
+    if(bFollowPath)
+    {
+        const Valley::Fell::Shape Land(Field->GetBasin()->river,Field->MountainHeightScale);
+        const float Along=float(XY.X);
+        const float Grade=Land.pathY(Along+.5f)-Land.pathY(Along-.5f);
+        Trail(FMath::Clamp(Along+Speed*Dt*U/FMath::Sqrt(1+Grade*Grade),21.f,795.f));
+        return;
+    }
     XY+=FVector2D(C*U-S*V,S*U+C*V).GetSafeNormal()*(Speed*Dt);
     const double Edge=Field->TravelExtentMetres()-.5;
     XY.X=FMath::Clamp(XY.X,-Edge,Edge);

@@ -126,7 +126,7 @@ public:
     void TrackActor(AActor* Target);
 
     UFUNCTION(BlueprintPure, Category="Grass")
-    int32 GetPatchCount() const;
+    virtual int32 GetPatchCount() const;
 
     virtual void PostLoad() override;
     virtual void PostRegisterAllComponents() override;
@@ -135,6 +135,9 @@ public:
 
 protected:
     virtual void BeginPlay() override;
+
+    /** Moving fields plant their cells separately and share the wind material. */
+    virtual bool UsesFixedScatter() const { return true; }
 
     /** A generated landscape can project candidates without per-instance ray casts. */
     virtual bool Plant(int32 Index, FVector& Position, FVector& Normal, float& Height, float& Dry) const { return true; }

@@ -11,7 +11,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'Unreal/Scripts'))
 sys.path.insert(0,str(ROOT/'Unity/Tests~/Metal'))
-from analyze import summarize
+from analyze import summarize, summarize_hike
 from measure_coverage import compare, read_mask
 from paired import check
 
@@ -21,6 +21,31 @@ class Measurements(unittest.TestCase):
         directory = tempfile.TemporaryDirectory(prefix='GrassMeasurements-')
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name)
+
+    def test_hike_counts_tile_changes_and_rejects_jumps(self):
+        path = self.path/'hike.csv'
+        rows = [[i,1440,810,21+774*i/1200,0,1+i*.25,43,int(i%10==0),
+                 1 if i%10==0 else .05,10,2,8,9,133,400] for i in range(1201)]
+
+        def run():
+            with path.open('w',newline='') as f:
+                writer = csv.writer(f)
+                writer.writerow('frame width height x_m y_m ground_m patches tiles move_ms wall_ms game_ms render_ms gpu_ms draws primitives'.split())
+                writer.writerows(rows)
+            return summarize_hike(path,1440,810)
+
+        report = run()
+        self.assertEqual(report['rise_m'],300.)
+        self.assertEqual(report['path_m'],round((300**2+774**2)**.5,2))
+        self.assertEqual(report['crossing_frames'],121)
+        self.assertEqual(report['steady']['median'],.05)
+        self.assertEqual(report['crossing']['median'],1.)
+        for col, bad in ((0,11),(1,17),(3,float('nan')),(5,120),(6,0),(8,-1)):
+            original = rows[10][col]
+            rows[10][col] = bad
+            with self.assertRaises(ValueError):
+                run()
+            rows[10][col] = original
 
     def unreal_rows(self):
         # Use a known distribution so a maximum, p95 and median are distinct.

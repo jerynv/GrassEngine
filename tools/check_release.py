@@ -41,8 +41,16 @@ def check_files():
         assert 'Meadow/Content/RiverValley.umap' in demo.namelist()
         assert len([p for p in plugin.namelist() if '/Content/Valley/SM_Specimen_' in p])==57
         for asset in ('M_River','M_Crown','M_Bark','M_Floodplain','M_Herb','M_Sedge','T_Shoots','T_Minerals','T_GrassBed',
-                      'M_Mountain','M_Timberline','T_Crag','T_Pines','M_CloudLab','T_CloudCells'):
+                      'M_Mountain','M_Timberline','T_Crag','T_Pines','M_CloudLab','T_CloudCells',
+                      'M_Tussock','SM_Tussock'):
             assert f'GrassEngine/Content/Valley/{asset}.uasset' in plugin.namelist()
+        valley = 'GrassEngine/Content/Valley/'
+        fell = {f'SM_Fell_{i:02}' for i in range(12)}
+        fell.update('M_Fell'+name for name in ('Bark','Crown','Ground','Herb','Needles','Rock','Water'))
+        fell.update('T_Fell'+name for name in ('Moor','Heath','HeathN','Scree','ScreeN',
+                                                 'Shingle','ShingleN','Slate','SlateN','Strata','StrataN'))
+        for asset in fell:
+            assert valley+asset+'.uasset' in plugin.namelist(),asset
         for src,rel in files(PLUGIN.parent/'Materials'):
             assert src.read_bytes()==plugin.read('GrassEngine/Extras/Materials/'+str(rel)),rel
         for path in plugin.namelist():

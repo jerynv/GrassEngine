@@ -4,6 +4,8 @@
 #include "GrassCloudSky.h"
 #include "RiverValley.h"
 #include "ValleyModel.h"
+#include "ValleyCover.h"
+#include "FellRock.h"
 #include "Camera/CameraComponent.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/VolumetricCloudComponent.h"
@@ -15,10 +17,12 @@
 #include "InputCoreTypes.h"
 #include "InputKeyEventArgs.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/Material.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "RenderTimer.h"
+#include "ProceduralMeshComponent.h"
 #include "DynamicRHI.h"
 #include "RHIStats.h"
 #include "UnrealClient.h"
@@ -29,7 +33,7 @@
 class FValleyCapture
 {
 public:
-    enum EMode { Stills, Film, Walk, Bench, Look, Atlas, Journey, Stress, Ranges, Summits, Skies, Skybench, Weather };
+    enum EMode { Stills, Film, Walk, Bench, Look, Atlas, Journey, Stress, Ranges, Summits, Skies, Skybench, Weather, Stops, Highlands, Hike };
     EMode Mode;
     int Frame=0,Stage=0,Seed=0,Count=0;
     int32 WeatherChoice=-1;
@@ -39,11 +43,20 @@ public:
     double HeldBearing=0;
     FVector2D Start;
     FString Directory,Rows;
+    Valley::SwardWindow Travel,TussockTravel;
+    TArray<FString> Poses;
     explicit FValleyCapture(EMode Type,AValleyWalker& P) : Mode(Type)
     {
         Directory=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("ValleyCapture"));
+        FString Take;
+        if(FParse::Value(FCommandLine::Get(),TEXT("ValleyTake="),Take) &&
+           Take.StartsWith(TEXT("take-")) && Take==FPaths::GetCleanFilename(Take) && !Take.Contains(TEXT("..")))
+            Directory/=Take;
         FPlatformFileManager::Get().GetPlatformFile().CreateDirectoryTree(*Directory);
         P.Timer=0;
+        FString Cameras;
+        if(Mode==Look && FParse::Value(FCommandLine::Get(),TEXT("ValleyPoses="),Cameras))
+            Cameras.ParseIntoArray(Poses,TEXT("_"),true);
         const auto* Nanite=IConsoleManager::Get().FindConsoleVariable(TEXT("r.Nanite"));
         UE_LOG(LogTemp,Display,TEXT("Valley renderer setting r.Nanite=%d"),Nanite?Nanite->GetInt():-1);
         Seed=P.Field->Seed;
@@ -74,13 +87,29 @@ public:
             {1,0,TEXT("spring")},{1,2,TEXT("autumn")},{1,3,TEXT("winter")},{3,2,TEXT("ridge-autumn")},
             {3,3,TEXT("ridge-winter")},{0,1,TEXT("lower")},{1,1,TEXT("morning")},{1,1,TEXT("evening")},{1,1,TEXT("mist")}};
         if(FScreenshotRequest::IsScreenshotRequested()) return;
-        if(Stage==(Mode==Look?1:UE_ARRAY_COUNT(Shots))) { End(); return; }
-        const auto& V=Shots[Stage];
+        if(Stage==(Mode==Look?FMath::Max(1,Poses.Num()):UE_ARRAY_COUNT(Shots))) { End(); return; }
+        const auto& V=Shots[Mode==Look?0:Stage];
         if(!Frame && Mode==Look)
         {
             float T;
             if(FParse::Value(FCommandLine::Get(),TEXT("ValleyMotion="),T))
                 P.Place(P.View,FMath::Clamp(T,0.f,1.f));
+            if(Poses.Num())
+            {
+                TArray<FString> Values;
+                if(Poses[Stage].ParseIntoArray(Values,TEXT(":"))!=6) { End(false); return; }
+                float Pose[6];
+                for(int I=0;I<6;++I)
+                    if(!LexTryParseString(Pose[I],*Values[I]) || !FMath::IsFinite(Pose[I]))
+                    { End(false); return; }
+                P.XY=FVector2D(Pose[0],Pose[1]);
+                if(P.XY.GetAbsMax()>P.Field->TravelExtentMetres()) { End(false); return; }
+                P.Elevation=FMath::Clamp(Pose[2],.2f,3000.f);
+                P.Heading=Pose[3];
+                P.Tilt=FMath::Clamp(Pose[4],-90.f,90.f);
+                P.Lens=FMath::Clamp(Pose[5],5.f,135.f);
+                P.Move();
+            }
         }
         if(!Frame && Mode!=Look)
         {
@@ -95,11 +124,29 @@ public:
         }
         if(++Frame==(Stage==0?125:41))
         {
-            const FString Name=Mode==Look?TEXT("view"):V.Name;
+            const FString Name=Poses.Num()?FString::Printf(TEXT("view-%02d"),Stage):
+                Mode==Look?TEXT("view"):V.Name;
             const auto Location=P.Eye->GetComponentLocation();
             UE_LOG(LogTemp,Display,TEXT("Valley image %s (%s) pitch %.2f yaw %.2f"),*Name,*Location.ToString(),P.Tilt,P.Heading);
             Shot(Name);
             Frame=0; ++Stage;
+        }
+    }
+
+    void StopsOnPath(AValleyWalker& P)
+    {
+        if(FScreenshotRequest::IsScreenshotRequested())return;
+        static const TCHAR* Names[]={TEXT("shore"),TEXT("fields"),TEXT("heather"),TEXT("ridge"),TEXT("path")};
+        if(Stage==UE_ARRAY_COUNT(Names)){ End(); return; }
+        if(!Frame) P.Place(15+Stage,Stage==4?.67f:.32f);
+        if(++Frame==(Stage==0?139:47))
+        {
+            const auto At=P.Eye->GetComponentLocation();
+            UE_LOG(LogTemp,Display,TEXT("Highlands %s %s | pitch %.2f yaw %.2f | %d patches"),
+                Names[Stage],*At.ToString(),P.Tilt,P.Heading,P.Field->GetPatchCount());
+            Shot(FString(TEXT("fell-"))+Names[Stage]);
+            ++Stage;
+            Frame=0;
         }
     }
 
@@ -149,18 +196,122 @@ public:
     void Movie(AValleyWalker& P)
     {
         if(FScreenshotRequest::IsScreenshotRequested()) return;
-        const int Cuts=Mode==Weather?AValleyWalker::WeatherLength:Mode==Summits?AValleyWalker::SummitLength:
+        const int Cuts=Mode==Highlands?AValleyWalker::HighlandLength:Mode==Weather?AValleyWalker::WeatherLength:Mode==Summits?AValleyWalker::SummitLength:
                        Mode==Journey?AValleyWalker::JourneyLength:AValleyWalker::TourLength;
         if(Stage==Cuts) { End(); return; }
         const int Settle=Stage?39:103;
         constexpr int Frames=108;
         const float T=FMath::Max(Frame-Settle,0)/float(Frames-1);
-        P.TourView(Stage,T,Mode==Weather?EValleyRoute::Weather:Mode==Summits?EValleyRoute::Peaks:
+        P.TourView(Stage,T,Mode==Highlands?EValleyRoute::Highlands:Mode==Weather?EValleyRoute::Weather:Mode==Summits?EValleyRoute::Peaks:
                    Mode==Journey?EValleyRoute::Habitats:EValleyRoute::River);
-        const TCHAR* Prefix=Mode==Weather?TEXT("weather"):Mode==Summits?TEXT("summits"):
+        const TCHAR* Prefix=Mode==Highlands?TEXT("highlands"):Mode==Weather?TEXT("weather"):Mode==Summits?TEXT("summits"):
             Mode==Journey?TEXT("journey"):TEXT("film");
         if(Frame>=Settle) Shot(FString::Printf(TEXT("%s-%04d"),Prefix,Stage*Frames+Frame-Settle));
         if(++Frame==Settle+Frames) { ++Stage; Frame=0; }
+    }
+
+    // Isolate keyboard checks and photos from the timed crossing. Every
+    // input goes through the same player controller used by the open demo.
+    void HikeAcross(AValleyWalker& P,APlayerController& PC,float Dt)
+    {
+        auto& F=*P.Field.Get();
+        if(FScreenshotRequest::IsScreenshotRequested()) return;
+        if(Stage==0)
+        {
+            P.ReadInput(PC,Dt);
+            const int I=Frame++;
+            auto Key=[&](FKey K,int First,int Duration=1)
+            {
+                if(I==First) PC.InputKey(FInputKeyEventArgs::CreateSimulated(K,IE_Pressed,1));
+                if(I==First+Duration) PC.InputKey(FInputKeyEventArgs::CreateSimulated(K,IE_Released,0));
+            };
+            Key(EKeys::One,5);
+            Key(EKeys::Two,33);
+            Key(EKeys::O,47);
+            Key(EKeys::Four,64);
+            Key(EKeys::V,81);
+            Key(EKeys::Five,87);
+            Key(EKeys::W,93,60);
+            Key(EKeys::A,158,5);
+            Key(EKeys::V,168);
+            Key(EKeys::I,172);
+            Key(EKeys::I,190);
+            Key(EKeys::Tab,198);
+            Key(EKeys::End,219);
+            Key(EKeys::End,241);
+            Key(EKeys::End,265);
+            Key(EKeys::Tab,290);
+            Key(EKeys::Five,317);
+            if((I==24 && P.View!=15) || (I==40 && P.View!=16) || (I==59 && P.View!=17) ||
+               (I==79 && P.View!=18) || (I==150 && (!P.bFollowPath || P.XY.X<21.5 || F.bCastGrassShadows)) ||
+               (I==165 && P.bFollowPath) || (I==184 && (P.Route!=EValleyRoute::Highlands || P.TourTime<0)) ||
+               (I==212 && (P.TourTime>=0 || F.bHighlands || P.View!=10)) ||
+               (I==235 && P.View!=20) || (I==258 && P.View!=21) || (I==283 && P.View!=22) ||
+               (I==350 && (!F.bHighlands || !P.bFollowPath || F.Seed!=Seed || !F.bCastGrassShadows)))
+            { End(false); return; }
+            if(I==79)
+            {
+                // A cook that stripped the shared Chaos meshes would leave
+                // the free camera walking straight through the field walls.
+                int Contacts=0;
+                for(int K=FellRock::Crags+FellRock::Boulders;K<FellRock::Slots;++K)
+                {
+                    const auto* Group=F.Outcrops[K].Get();
+                    for(int J=0;J<5;++J)
+                    {
+                        FTransform Instance;
+                        if(!Group->GetInstanceTransform(Group->GetInstanceCount()*(2*J+1)/10,Instance,false)) continue;
+                        const FVector2D XY(Instance.GetTranslation());
+                        float Z,LandZ,WaterZ,Wet,Shade;
+                        if(F.SampleSurface(XY,LandZ,WaterZ,Wet,Shade) && F.SampleWalkingSurface(XY,Z,false) &&
+                           Z>LandZ+25.f) ++Contacts;
+                    }
+                }
+                UE_LOG(LogTemp,Display,TEXT("Valley hike | %d/15 raised wall contacts"),Contacts);
+                if(Contacts<12){ End(false); return; }
+            }
+            if(I==150 || I==235 || I==258 || I==283) P.Timer=0;
+            if(I==150) Shot(TEXT("ascending"));
+            if(I==235) Shot(TEXT("foothills"));
+            if(I==258) Shot(TEXT("shoulder"));
+            if(I==283) Shot(TEXT("summit"));
+            if(I==359)
+            {
+                P.Timer=0;
+                P.Heading=-124;
+                P.Tilt=-12;
+                Frame=0;
+                Stage=1;
+                Rows=TEXT("frame,width,height,x_m,y_m,ground_m,patches,tiles,move_ms,wall_ms,game_ms,render_ms,gpu_ms,draws,primitives\n");
+            }
+            return;
+        }
+        constexpr int Warm=74,Steps=1200;
+        const int I=Frame-Warm;
+        const double Now=FPlatformTime::Seconds();
+        P.Trail(21.f+774.f*FMath::Max(0,I)/Steps);
+        const double Update=(FPlatformTime::Seconds()-Now)*1000;
+        int Tiles=0;
+        Travel.move(P.XY.X,P.XY.Y,[&](auto){++Tiles;});
+        if(F.bDistantTufts) TussockTravel.moveTussocks(P.XY.X,P.XY.Y,[&](auto){++Tiles;});
+        if(I>=0)
+        {
+            const float Z=P.GetActorLocation().Z*.01;
+            const int Tufts=F.GetPatchCount();
+            if(!FMath::IsFinite(Z) || Z<=0 || Tufts<1 || (I>0 && FMath::Abs(Z-Land)>3.f))
+            { End(false); return; }
+            Land=Z;
+            const auto Ms=[](uint32 Cycles){return FPlatformTime::ToSeconds(Cycles)*1000.;};
+            const FIntPoint Size=P.GetWorld()->GetGameViewport()->Viewport->GetSizeXY();
+            Rows+=FString::Printf(TEXT("%d,%d,%d,%.3f,%.3f,%.3f,%d,%d,%.5f,%.5f,%.5f,%.5f,%.5f,%d,%d\n"),
+                 I,Size.X,Size.Y,P.XY.X,P.XY.Y,Z,Tufts,Tiles,Update,1000*(Now-Last),
+                 Ms(GGameThreadTime),Ms(GRenderThreadTime),Ms(RHIGetGPUFrameCycles()),
+                 GNumDrawCallsRHI[0],GNumPrimitivesDrawnRHI[0]);
+        }
+        Last=Now;
+        ++Frame;
+        if(I==Steps) End(FFileHelper::SaveStringToFile(Rows,*(Directory/TEXT("hike.csv")),
+                           FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
     }
 
     void Check(AValleyWalker& P,APlayerController& PC)
@@ -333,6 +484,8 @@ public:
     {
         auto& F=*P.Field.Get();
         for(auto& Grove:F.Groves) Grove->SetVisibility(V!=0);
+        for(auto& Stand:F.Woodland) Stand->SetVisibility(V!=0);
+        for(auto& Block:F.Outcrops) Block->SetVisibility(V!=0);
         if(V!=0) F.SetSeason(F.Season);
         for(auto* Group:{F.Grass.Get(),F.SeedHeads.Get()})
         {
@@ -442,7 +595,7 @@ void AValleyWalker::StartCapture()
     const TCHAR* Args=FCommandLine::Get();
     const TCHAR* Flags[]={TEXT("ValleyStills"),TEXT("ValleyFilm"),TEXT("ValleyWalk"),TEXT("ValleyBench"),
         TEXT("ValleyLook"),TEXT("ValleyAtlas"),TEXT("ValleyJourney"),TEXT("ValleyStress"),TEXT("ValleyRanges"),
-        TEXT("ValleySummits"),TEXT("ValleySkies"),TEXT("ValleySkybench"),TEXT("ValleyWeather")};
+        TEXT("ValleySummits"),TEXT("ValleySkies"),TEXT("ValleySkybench"),TEXT("ValleyWeather"),TEXT("ValleyStops"),TEXT("ValleyHighlands"),TEXT("ValleyHike")};
     for(int I=0;I<UE_ARRAY_COUNT(Flags);++I) if(FParse::Param(Args,Flags[I]))
     {
 #if WITH_EDITOR
@@ -457,6 +610,21 @@ void AValleyWalker::StartCapture()
                    *GetNameSafe(CloudMat),Sky->Clouds->LayerBottomAltitude,
                    Sky->Clouds->LayerBottomAltitude+Sky->Clouds->LayerHeight);
         }
+        // The hike switches basins while running. Request the instanced
+        // foliage permutations before the first stand comes into view.
+        for(auto* Part:{Field->Woodland[0].Get(),Field->Groves[0].Get(),Field->Groves.Last().Get()})
+            for(int Slot=0;Slot<2;++Slot)
+                if(auto* Layer=Part->GetMaterial(Slot))
+                    Layer->GetMaterial()->EnsureIsComplete();
+        // The same stone material also appears around the river summits.
+        // A cold cache can otherwise show fallback grey on the first shot.
+        for(UMaterialInterface* Layer:{Field->TerrainTiles[0]->GetMaterial(0),
+            Field->Channels->GetMaterial(0),Field->Outcrops[0]->GetMaterial(0)})
+        {
+            if(!Layer) continue;
+            Layer->GetMaterial()->EnsureIsComplete();
+            UE_LOG(LogTemp,Display,TEXT("Valley surface %s"),*Layer->GetMaterial()->GetName());
+        }
         if(GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
 #endif
         Capture=MakeShared<FValleyCapture>(FValleyCapture::EMode(I),*this);
@@ -470,11 +638,14 @@ void AValleyWalker::Record(APlayerController& PC,float Dt)
     {
         case FValleyCapture::Stills:
         case FValleyCapture::Look: Capture->Stages(*this); break;
+        case FValleyCapture::Highlands:
         case FValleyCapture::Weather:
         case FValleyCapture::Summits:
         case FValleyCapture::Journey:
         case FValleyCapture::Film: Capture->Movie(*this); break;
         case FValleyCapture::Atlas: Capture->Specimens(*this); break;
+        case FValleyCapture::Hike: Capture->HikeAcross(*this,PC,Dt); break;
+        case FValleyCapture::Stops: Capture->StopsOnPath(*this); break;
         case FValleyCapture::Skies: Capture->CloudDecks(*this); break;
         case FValleyCapture::Walk: ReadInput(PC,Dt); Capture->Check(*this,PC); break;
         case FValleyCapture::Ranges:

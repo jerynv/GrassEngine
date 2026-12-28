@@ -54,7 +54,9 @@ def build(root, output=DIST):
         raise RuntimeError('The staged game is missing the Cloud Lab notice.')
     output.mkdir(exist_ok=True,parents=True)
     subprocess.run(['codesign','--verify','--deep','--strict',apps[0]],check=True)
-    shutil.copytree(apps[0],destination,symlinks=True)
+    # UAT has already made a complete, signed copy in this build's
+    # archive. Rename it on the same volume instead of copying it again.
+    shutil.move(apps[0],destination)
     print(destination)
 
 

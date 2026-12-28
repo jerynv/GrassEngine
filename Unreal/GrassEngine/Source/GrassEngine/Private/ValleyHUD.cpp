@@ -71,8 +71,9 @@ void AValleyHUD::DrawHUD()
     Row(0,TEXT("WASD"),TEXT("Walk      /      Shift to run"));
     Row(1,TEXT("Mouse"),TEXT("Look around"));
     Row(2,TEXT("E / Q"),TEXT("Raise or lower view"));
-    Row(3,TEXT("1 – 9 / 0"),TEXT("Viewpoints / Lower river"));
-    Row(4,TEXT("H / O"),TEXT("Map / Mountain views"));
+    if(F.bHighlands) Row(3,TEXT("1 – 4 / 5"),TEXT("Viewpoints / Follow trail"));
+    else Row(3,TEXT("1 – 9 / 0"),TEXT("Viewpoints / Lower river"));
+    Row(4,TEXT("H / O"),F.bHighlands?TEXT("Map / Next stop"):TEXT("Map / Mountain views"));
     Row(5,TEXT("T"),TEXT("Cycle seasons"));
     Row(6,TEXT("N / P"),TEXT("Next or previous seed"));
     Row(7,TEXT("G"),TEXT("Enter a seed"));
@@ -84,13 +85,14 @@ void AValleyHUD::DrawHUD()
     Row(13,TEXT("J"),TEXT("Visit another growth state"));
     Row(14,TEXT("L / U"),TEXT("River tour / All habitats"),P->TourTime>=0);
     Row(15,TEXT("K"),*P->LightName());
-    Row(16,TEXT("Y / I"),TEXT("Habitat / Mountain tour"));
+    Row(16,TEXT("Y / I"),F.bHighlands?TEXT("Habitat / Highland tour"):TEXT("Habitat / Mountain tour"));
     Row(17,TEXT("- / ="),TEXT("Lower / Raise mountains"));
     Row(18,TEXT("Space / Z"),TEXT("Sky view / Change clouds"));
     Row(19,TEXT("Comma / Dot"),*FString::Printf(TEXT("Cloud seed    %d"),P->CloudSeed()));
     Row(20,TEXT("Shift Z"),TEXT("Follow seasonal weather"));
     Row(21,TEXT("Enter"),TEXT("Start or stop the sky tour"));
     Row(22,TEXT("Hold  \\"),TEXT("Compare with original sky"));
-    DrawRect(Line,Left+20*S,Top+679*S,383*S,S);
+    Row(23,TEXT("Tab / End"),F.bHighlands?TEXT("River / Climb to summit"):TEXT("Highlands / Climb to summit"));
+    DrawRect(Line,Left+20*S,Top+683*S,383*S,S);
     Text(FString::Printf(TEXT("%d trees     %d shrubs     %d herbs"),F.Trees,F.Shrubs,F.Herbs),20,695,Dim,.89f);
 }

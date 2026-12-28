@@ -1,4 +1,5 @@
 #include "RangeRefinement.h"
+#include "FellHabitat.h"
 #include <cassert>
 #include <chrono>
 #include <cstdio>
@@ -108,6 +109,18 @@ static void exercise(uint32_t seed,bool forceBorder)
                     assert(error<.04);
                     const auto diff=(a.n*.39f+b.n*float(.61-t)+c.n*float(t)).unit()-normal;
                     assert(normal.z>0 && diff.dot(diff)<2.e-7f);
+                    if(t>0)
+                    {
+                        Vec contact{};
+                        float floor=0;
+                        assert(ground.sampleCentimetres(x,y,floor,contact,SurfaceNormal::Geometric));
+                        assert(floor==height && contact.z>0);
+                        for(auto end:{b,c})
+                        {
+                            const Vec edge{float(end.x-a.x),float(end.y-a.y),end.z-a.z};
+                            assert(std::abs(contact.dot(edge.unit()))<.0001f);
+                        }
+                    }
                     ++hits;
                 }
             }
@@ -121,6 +134,32 @@ static void exercise(uint32_t seed,bool forceBorder)
         if(std::abs(std::get<1>(a))==Outer*100 && std::get<1>(a)==std::get<1>(b)) continue;
         assert(edge.second==2);
     }
+    // Each outcrop takes its own footing from the refined surface, even
+    // on the far side of sector boundaries. The seed must replay exactly.
+    auto sample=[&](float x,float y,float& z,Vec& n)
+    {
+        if(!ground.sampleCentimetres(100.*x,100.*y,z,n,SurfaceNormal::Geometric)) return false;
+        z*=.01f;
+        return true;
+    };
+    auto beds=[&]()
+    {
+        std::vector<std::tuple<float,float,float,float,float,float,float,int>> result;
+        for(const Vec& p:plan.peak)
+            Fell::summitBeds(seed,p,sample,[&](const Fell::Block& b)
+            {
+                float h;
+                Vec n;
+                assert(sample(b.root.x,b.root.y,h,n) && n.z>=.34f);
+                assert(b.root.z<h && h-b.root.z<1.54f*b.scale.z);
+                assert(b.slot>=0 && b.slot<5 && b.scale.x>0 && b.scale.y>0 && b.scale.z>0);
+                result.emplace_back(b.root.x,b.root.y,b.root.z,b.scale.x,b.scale.y,b.scale.z,b.yaw,b.slot);
+            });
+        return result;
+    };
+    const auto outcrops=beds();
+    assert(outcrops.size()>200 && outcrops.size()<6000 && outcrops==beds());
+    std::printf("summit beds %u | %zu attached blocks\n",seed,outcrops.size());
     std::printf("ridge %u | %d new points, %d extra faces, %d hits, %.4f mm max, %.2f ms serial\n",
                 seed,added,divided,hits,error*10,elapsed*1000);
 }
