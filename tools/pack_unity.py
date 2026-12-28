@@ -40,7 +40,8 @@ def build():
     assert paths=={'Samples~/Meadow','Samples~/RiverValley'}
     for folder in paths:
         assert 'package/'+folder+'/'+Path(folder).name+'Demo.cs' in content
-    for filename in ['Grass.shader','GrassGeometry.hlsl','GrassCull.compute','Valley.shader','ValleyWater.shader','ValleySky.shader']:
+    for filename in ['Grass.shader','GrassGeometry.hlsl','GrassCull.compute','Valley.shader','ValleyWater.shader','ValleySky.shader',
+                     'ValleyRanges.shader']:
         assert 'package/Runtime/Resources/GrassEngine/'+filename in content
     name = f"{manifest['name']}-{manifest['version']}.tgz"
     dest = ROOT / 'Dist' / name

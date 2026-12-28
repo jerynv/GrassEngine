@@ -12,6 +12,8 @@ namespace GrassEngine.Samples
         public int seed = 1337;
         public ValleySeason season = ValleySeason.Summer;
         public ValleyView view = ValleyView.RiverBank;
+        [Tooltip("Vertical relief beyond the planted valley. Apply with Rebuild.")]
+        [Range(0.5f, 1.3f)] public float mountainRelief = 1;
         [Range(0, 2)] public float wind = 1;
         [Tooltip("Follow the main channel upstream. Any manual move cancels the tour.")]
         public bool riverTour;
@@ -37,7 +39,7 @@ namespace GrassEngine.Samples
             Configure();
             go.SetActive(true);
             Debug.Log("River Valley • right-drag to look, WASD to fly, Q/E down/up, Shift to accelerate. " +
-                "T tours the river. 1–4 frame presets. Space cycles seasons. N/P changes seed. Y visits the next habitat.", this);
+                "T tours the river. 1–4 frame presets. O cycles the mountain views. Space cycles seasons. N/P changes seed. Y visits the next habitat.", this);
         }
 
         void OnDisable()
@@ -55,6 +57,15 @@ namespace GrassEngine.Samples
             Valley.season = season;
             Valley.view = view == ValleyView.ExistingCamera ? ValleyView.RiverBank : view;
             Valley.wind = wind;
+            Valley.mountainRelief = mountainRelief;
+        }
+
+        [ContextMenu("Rebuild")]
+        void Rebuild()
+        {
+            if (!Valley) return;
+            Configure();
+            Valley.Rebuild();
         }
 
         void Preset(ValleyView selected)
@@ -62,6 +73,12 @@ namespace GrassEngine.Samples
             riverTour = false;
             view = selected;
             if (Valley.view == selected) Valley.ResetView();
+        }
+
+        void MountainView()
+        {
+            Preset(view == ValleyView.Overlook ? ValleyView.NorthFace :
+                view == ValleyView.NorthFace ? ValleyView.HighPass : ValleyView.Overlook);
         }
 
         void Update()
@@ -80,6 +97,7 @@ namespace GrassEngine.Samples
                     (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed ? 1 : 0);
                 movement.y = (keyboard.eKey.isPressed ? 1 : 0) - (keyboard.qKey.isPressed ? 1 : 0);
                 fast = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
+                if (keyboard.oKey.wasPressedThisFrame) MountainView();
                 if (keyboard.tKey.wasPressedThisFrame) riverTour = !riverTour;
                 if (keyboard.yKey.wasPressedThisFrame) seed = RiverValley.NextHabitat(seed);
                 if (keyboard.nKey.wasPressedThisFrame) seed = unchecked(seed + 1);
@@ -100,6 +118,7 @@ namespace GrassEngine.Samples
                 (Held(KeyCode.S) || Held(KeyCode.DownArrow) ? 1 : 0);
             movement.y = (Held(KeyCode.E) ? 1 : 0) - (Held(KeyCode.Q) ? 1 : 0);
             fast = Held(KeyCode.LeftShift) || Held(KeyCode.RightShift);
+            if (Input.GetKeyDown(KeyCode.O)) MountainView();
             if (Input.GetKeyDown(KeyCode.T)) riverTour = !riverTour;
             if (Input.GetKeyDown(KeyCode.Y)) seed = RiverValley.NextHabitat(seed);
             if (Input.GetKeyDown(KeyCode.N)) seed = unchecked(seed + 1);

@@ -51,7 +51,7 @@ namespace GrassEngine
         }
     }
 
-    internal static class ValleyGeometry
+    internal static partial class ValleyGeometry
     {
         // One 1 MiB height texture for short reflected rays. R stores ground or stone,
         // GB the vertical extent of the highest crown and A its seasonal class.
@@ -168,45 +168,51 @@ namespace GrassEngine
                     map.Sites[j, i + 1].Bank >= 0 && map.Sites[j + 1, i + 1].Bank >= 0) continue;
                 output.Quad(Corner(i, j), Corner(i, j + 1), Corner(i + 1, j), Corner(i + 1, j + 1));
             }
-            // Continue each mouth beyond the game square, using the same ring vertices as
-            // the horizon. End the water under the valley wall to avoid a visible square cut.
+            // The water mesh follows the same decimation as the banks, including
+            // the transition triangles. Include one dry cell beyond each wet edge.
+            var wet = new bool[Perimeter];
             for (int i = 0; i < Perimeter; i++)
             {
-                int next = (i + 1) % Perimeter;
-                var left = Border(map, i);
-                var right = Border(map, next);
-                if (left.Site.Bank >= 0 && right.Site.Bank >= 0) continue;
-                int first = output.Vertices.Count;
-                void RiverCorner(int k, int j, Edge entry)
+                BorderIndex(i, out int x, out int z);
+                if (map.Sites[z, x].Bank >= 0) continue;
+                for (int k = -4; k <= 4; k++) wet[(i + k + Perimeter) % Perimeter] = true;
+            }
+            int[] remap = new int[Ranges[Apron.Length].Start];
+            for (int j = 0; j < Apron.Length; j++)
+            {
+                Ring row = Ranges[j];
+                for (int i = 0; i < row.Count; i++)
                 {
-                    Vector3 p = Rim(map, k, j, entry);
+                    int k = i * (Perimeter / row.Count);
+                    if (!wet[k]) continue;
+                    Edge edge = Border(map, k);
+                    Vector3 p = Rim(map, k, j, edge);
                     float h = map.Water(p.Z);
+                    remap[row.Start + i] = output.Vertices.Count;
                     output.Vertices.Add(new ValleyVertex(new Vector3(p.X, h, p.Z), Vector3.UnitY,
-                        Vector3.One, 0, new Vector3(entry.Site.Current, h - p.Y)));
+                        Vector3.One, 0, new Vector3(edge.Site.Current, h - p.Y)));
                 }
-                for (int j = 0; j <= 22; j++)
-                {
-                    RiverCorner(i, j, left);
-                    RiverCorner(next, j, right);
-                    if (j == 0) continue;
-                    int k = first + 2 * (j - 1);
-                    output.Quad(k, k + 1, k + 2, k + 3);
-                }
+                if (j > 0) Join(output, Ranges[j - 1], row, remap);
             }
         }
 
-        const int Side = ValleyLandscape.Cells, Perimeter = Side * 4, Rings = 40;
+        const int Side = ValleyLandscape.Cells, Perimeter = Side * 4;
         struct Edge
         {
             public ValleyVertex Ground;
             public ValleyLandscape.Site Site;
         }
 
-        static Edge Border(ValleyLandscape map, int i)
+        static void BorderIndex(int i, out int x, out int z)
         {
             int edge = i / Side, along = i % Side;
-            int x = edge == 0 ? along : edge == 1 ? Side : edge == 2 ? Side - along : 0;
-            int z = edge == 0 ? 0 : edge == 1 ? along : edge == 2 ? Side : Side - along;
+            x = edge == 0 ? along : edge == 1 ? Side : edge == 2 ? Side - along : 0;
+            z = edge == 0 ? 0 : edge == 1 ? along : edge == 2 ? Side : Side - along;
+        }
+
+        static Edge Border(ValleyLandscape map, int i)
+        {
+            BorderIndex(i, out int x, out int z);
             return new Edge { Ground = SoilVertex(map, x, z), Site = map.Sites[z, x] };
         }
 
@@ -214,68 +220,31 @@ namespace GrassEngine
         {
             Vector3 border = edge.Ground.Position;
             if (j == 0) return border;
-            float distance = j * (0.73f + 0.19f * j);
+            float distance = Apron[j];
             float stretch = 1 + distance / ValleyLandscape.Half;
-            float bend = MathF.Sin((i % Side) * (MathF.PI / Side)) *
-                (8 * MathF.Sin(distance * 0.061f) + 4 * MathF.Sin(distance * 0.137f));
+            float bend = MathF.Sin((i % Side) * (MathF.PI / Side)) * (1 - Smooth(83, 135, distance)) *
+                (12 * MathF.Sin(distance * 0.054f) + 6 * MathF.Sin(distance * 0.035f));
             float u = border.X * stretch, v = border.Z * stretch;
             if (i / Side % 2 == 0) u += bend;
             else v += bend;
             float n1 = map.Noise(u * 0.0083f, v * 0.0083f, 42);
             float n2 = 1 - Math.Abs(2 * map.Noise(u * 0.018f, v * 0.018f, 43) - 1);
             float n3 = map.Noise(u * 0.046f, v * 0.046f, 44);
-            float n4 = map.Noise(u * 0.083f, v * 0.083f, 45);
-            float peaks = 19 + 49 * n1 + 22 * n2 + 12 * n3 + 5 * n4;
-            float altitude = peaks * Smooth(0, 196, distance) + (6 + 11 * n3) * Smooth(0, 86, distance);
-            if (map.Climate == ValleyClimate.ChalkDowns || map.Climate == ValleyClimate.LowlandFen)
-                altitude = (map.Climate == ValleyClimate.LowlandFen ? 0.31f : 1) *
-                    (12 + 21 * n1 + 4 * n2) * Smooth(0, 143, distance);
+            float hills = map.Climate == ValleyClimate.LowlandFen ? 0.19f :
+                map.Climate == ValleyClimate.ChalkDowns ? 0.53f :
+                map.Climate == ValleyClimate.RedGorge ? 1.39f : 1;
+            float altitude = hills * (9 + 16 * n1 + 8 * n2 + 5 * n3) * Smooth(0, 136, distance);
             float level = map.Water(v);
             float lifted = border.Y - map.Water(border.Z);
-            float valley = Smooth(0, 19, edge.Site.Bank) + Smooth(42, 115, distance);
+            float valley = Smooth(0, 19, edge.Site.Bank) + Smooth(49, 117, distance);
+            // Bend each mouth behind a rising shoulder. The last visible water
+            // pinches into rock instead of ending as a broad, flat cap.
+            lifted += Smooth(16, 73, distance) * 2.15f * Smooth(-5, -0.1f, edge.Site.Bank);
+            float shoulder = Smooth(0.7f, 9, edge.Site.Bank) * (1 - Smooth(16, 34, edge.Site.Bank));
+            lifted += 12 * hills * shoulder * Smooth(7, 25, distance) * (1 - Smooth(32, 62, distance));
             float h = level + lifted * (1 - Smooth(12, 123, distance)) + altitude * Clamp(valley);
             return new Vector3(u, h, v);
         }
 
-        // The first row shares every terrain border vertex. Geometric normals are derived
-        // from neighbouring samples on the expanding mesh, including the carved mouths.
-        public static void Ridge(ValleyLandscape map, ValleyMesh output)
-        {
-            output.Clear();
-            var positions = new Vector3[(Rings + 1) * Perimeter];
-            var edges = new Edge[Perimeter];
-            for (int i = 0; i < Perimeter; i++)
-            {
-                edges[i] = Border(map, i);
-                for (int j = 0; j <= Rings; j++) positions[i + j * Perimeter] = Rim(map, i, j, edges[i]);
-            }
-            for (int j = 0; j <= Rings; j++)
-            for (int i = 0; i < Perimeter; i++)
-            {
-                int index = i + j * Perimeter;
-                int next = (i + 1) % Perimeter + j * Perimeter;
-                if (j < Rings) output.Quad(index, next, index + Perimeter, next + Perimeter);
-                if (j == 0)
-                {
-                    output.Vertices.Add(edges[i].Ground);
-                    continue;
-                }
-                Vector3 p = positions[index];
-                Vector3 tangent = positions[next] - positions[(i + Perimeter - 1) % Perimeter + j * Perimeter];
-                Vector3 outward = positions[i + Math.Min(Rings, j + 1) * Perimeter] - positions[index - Perimeter];
-                Vector3 n = Vector3.Normalize(Vector3.Cross(tangent, outward));
-                if (n.Y < 0) n = -n;
-                float snow = Smooth(83, 101, p.Y + 7 * n.Y + 8 * map.Noise(p.X * 0.073f, p.Z * 0.073f, 17));
-                float slope = Smooth(0.84f, 0.41f, n.Y);
-                float shade = 0.79f + 0.44f * map.Noise(p.X * 0.117f, p.Z * 0.117f, 26);
-                var green = new Vector3(0.215f, 0.301f, 0.151f) * shade;
-                if (map.Climate == ValleyClimate.ChalkDowns) green *= new Vector3(1.84f, 1.29f, 0.97f);
-                var stone = (map.Climate == ValleyClimate.RedGorge ? new Vector3(0.477f, 0.281f, 0.183f) :
-                    new Vector3(0.422f, 0.418f, 0.411f)) * shade;
-                var rock = Vector3.Lerp(green, stone, Math.Max(0.72f * slope, Smooth(27, 66, p.Y)));
-                Vector3 color = Vector3.Lerp(rock, new Vector3(0.925f, 0.949f, 0.978f), snow);
-                output.Vertices.Add(new ValleyVertex(p, n, color, 9, Vector3.Zero));
-            }
-        }
     }
 }

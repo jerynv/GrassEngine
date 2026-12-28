@@ -6,13 +6,15 @@ The package includes a river valley and a meadow. Both use a single non-XR Game 
 
 1. Open a Unity 6 URP project. In Package Manager choose **Install package from disk** and select this folder’s `package.json`.
 2. Import **River Valley** in the package’s Samples tab. Create an empty GameObject in a new empty scene, add **Grass Engine → River Valley Demo** and press Play.
-3. Focus the Game view. Press **T** to follow the river, **Space** to change seasons or **N** / **P** to step through seeds. **Y** jumps to the next habitat. Right-drag to look, use **WASD** to fly, **Q/E** to descend or rise and **Shift** to accelerate. Press **1–3** for the bank, watershed or flower patches. **4** frames the upper river.
+3. Focus the Game view. Press **O** to cycle through the three mountain views, **T** to follow the river, **Space** to change seasons or **N** / **P** to step through seeds. **Y** jumps to the next habitat. Right-drag to look, use **WASD** to fly, **Q/E** to descend or rise and **Shift** to accelerate. Press **1–3** for the bank, watershed or flower patches. **4** frames the upper river.
 
-For a runtime-only landscape, skip sample import and add **Grass Engine → River Valley** directly. Inspector controls change the seed, view, season and wind. Use **Existing Camera** with your own lighting. The [valley guide](Documentation~/RiverValley.md) covers the eight climates, upper river shapes, seven tree families, five growth states, placement rules, performance limits, API and validation.
+For a runtime-only landscape, skip sample import and add **Grass Engine → River Valley** directly. Use **Existing Camera** with your own lighting and set its far clip plane to 15,000 m. The [valley guide](Documentation~/RiverValley.md) covers the eight climates, upper river shapes, seven tree families, five growth states, placement rules, performance limits, API and validation.
 
 ![Seed 1337, summer at the river bank, standalone Metal validation frame](Documentation~/river-summer.png)
 
-The image above uses the package’s meshes and shaders in a standalone Metal probe. Unity Editor was unavailable. The [meadow measurements](Documentation~/Validation.md) describe the grass benchmark only.
+![The same summer valley viewed from the overlook](Documentation~/mountains-overlook.png)
+
+Seed 1337 puts a 3,599 m summit behind the river. Set **Mountain Relief** on the demo or the runtime component and use **Rebuild** to change the skyline while keeping the same banks and trees. See [how the ranges are built and timed](Documentation~/MountainRanges.md) and the separate [grass measurements](Documentation~/Validation.md). These images use the package’s meshes and shaders in a standalone Metal probe. Unity Editor was unavailable.
 
 Compare [the hard cutoff](Documentation~/winter-ridge-hard.png) and [the gradual transition](Documentation~/winter-ridge-smooth.png) at the same winter viewpoint. Both select 20,852 tufts. Look across the river, below the tall pines.
 

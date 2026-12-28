@@ -3,6 +3,7 @@
 #define main MeadowProbeMain
 #include "MetalProbe.mm"
 #undef main
+#include "RangeCost.hpp"
 
 static id<MTLFunction> variant(NSString *entry, bool leaves, bool shade = false) {
     if (!leaves && !shade) return shader(entry);
@@ -24,7 +25,7 @@ static Buffer input(NSString *name) {
 
 static id<MTLTexture> imageMap(NSString *name, int edge, bool rgba, id<MTLBlitCommandEncoder> blit) {
     auto format = rgba ? MTLPixelFormatRGBA8Unorm : MTLPixelFormatR8Unorm;
-    int width = [name isEqualToString:@"atlas.bin"] ? 2 * edge : edge;
+    int width = [name isEqualToString:@"atlas.bin"] ? 2 * edge : [name isEqualToString:@"woods.bin"] ? 4 * edge : edge;
     auto descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:format width:width height:edge
         mipmapped:YES];
     descriptor.storageMode = MTLStorageModeShared;
@@ -48,11 +49,13 @@ static auto sampler(bool clamp) {
 
 int main(int argc, char **argv) {
     @autoreleasepool {
-        require(argc == 4 || argc == 5, "usage: ./ValleyProbe season(0-3) camera(0-4) output.png [--hard]");
+        require(argc == 4 || argc == 5, "usage: ./ValleyProbe season(0-3) camera(0-7) output.png [--hard|--previous|--ranges]");
         bool hard = argc == 5 && strcmp(argv[4], "--hard") == 0;
-        require(argc == 4 || hard, "invalid comparison option");
+        bool previous = argc == 5 && strcmp(argv[4], "--previous") == 0;
+        bool profile = argc == 5 && strcmp(argv[4], "--ranges") == 0;
+        require(argc == 4 || hard || previous || profile, "invalid comparison option");
         int season = atoi(argv[1]), camera = atoi(argv[2]);
-        require(season >= 0 && season <= 3 && camera >= 0 && camera <= 4, "invalid season or view");
+        require(season >= 0 && season <= 3 && camera >= 0 && camera <= 7, "invalid season or view");
         device = MTLCreateSystemDefaultDevice();
         require(device != nil, "No Metal device");
         queue = [device newCommandQueue];
@@ -72,10 +75,20 @@ int main(int argc, char **argv) {
                     variant([NSString stringWithFormat:@"Channel%@%@", stage, part], false);
             }
 
-        Buffer world = input(@"scene.bin"), patches = input(@"patches.bin"), roots = input(@"roots.bin");
+        for (NSString *pass in @[@"Depth", @"Normal"])
+            for (NSString *stage in @[@"Vertex", @"Fragment"]) {
+                NSString *name = [NSString stringWithFormat:@"Range%@%@", pass, stage];
+                variant(name, false);
+                variant(name, true);
+            }
+
+        Buffer world = input(previous ? @"previous.bin" : @"scene.bin"), patches = input(@"patches.bin"), roots = input(@"roots.bin");
         unsigned n = (unsigned)(roots.length / 32), patchCount = (unsigned)(patches.length / 16);
         require(n == 518400 && patchCount == 8100 && world.length > 100, "invalid fixture dimensions");
         auto cameraData = (float *)world.contents + std::min(camera, 3) * 6;
+        Buffer views = input(@"views.bin");
+        require(views.length == 3 * 6 * sizeof(float), "invalid mountain camera data");
+        if (camera >= 5) cameraData = (float *)views.contents + (camera - 5) * 6;
         V3 eye = {cameraData[0], cameraData[1], cameraData[2]};
         V3 target = {cameraData[3], cameraData[4], cameraData[5]};
         if (camera == 4) {
@@ -85,7 +98,8 @@ int main(int argc, char **argv) {
         V3 forward = simd_normalize(target - eye);
         V3 right = simd_normalize(simd_cross(V3{0, 1, 0}, forward));
         V3 up = simd_cross(forward, right);
-        float fy = 1.f / tanf((camera == 1 ? 57.f : 51.f) * float(M_PI / 360.)), fx = fy * height / width;
+        float fov = camera == 1 ? 57.f : camera == 6 ? 26.f : camera == 7 ? 44.f : 51.f;
+        float fy = 1.f / tanf(fov * float(M_PI / 360.)), fx = fy * height / width;
         Scene scene = {};
         scene.patches = patchCount;
         scene.viewer = v4(eye, 74);
@@ -95,7 +109,7 @@ int main(int argc, char **argv) {
         scene.planes[2] = plane(forward + fy * up, eye);
         scene.planes[3] = plane(forward - fy * up, eye);
         scene.planes[4] = plane(forward, eye, -0.09f);
-        scene.planes[5] = plane(-forward, eye, 860);
+        scene.planes[5] = plane(-forward, eye, 15000);
         scene.lod = {38, 13, 0, 0.24f};
         scene.limits = {1.686f, 0, 97, 0.48f};
         V3 wind = simd_normalize(V3{1, 0.35f, 0});
@@ -107,7 +121,7 @@ int main(int argc, char **argv) {
         globals.color = {1.42f, 1.246f, 0.969f, 1};
         V4 clock = {time / 20, time, 2 * time, 3 * time};
         memcpy((char *)&globals + 240, &clock, sizeof(clock));
-        const float far = 860, near = 0.09f;
+        const float far = 15000, near = 0.09f;
         float f = far / (far - near);
         globals.vp = simd_transpose(Matrix{
             v4(right * fx, -simd_dot(right * fx, eye)), v4(up * fy, -simd_dot(up * fy, eye)),
@@ -124,6 +138,8 @@ int main(int argc, char **argv) {
         auto cb = [queue commandBuffer];
         auto blit = [cb blitCommandEncoder];
         auto leaves = imageMap(@"atlas.bin", 1024, true, blit);
+        auto woods = imageMap(@"woods.bin", 128, true, blit);
+        auto strata = imageMap(@"strata.bin", 128, true, blit);
         auto grain = imageMap(@"noise.bin", 256, false, blit);
         auto canopy = imageMap(@"reflection.bin", 512, true, blit);
         auto clamp = sampler(true), repeat = sampler(false);
@@ -203,8 +219,9 @@ int main(int argc, char **argv) {
             require(pipe != nil, "pipeline creation failed");
             return pipe;
         };
-        id<MTLRenderPipelineState> stages[3] = {makePipeline(@"Surface", false, 0),
-            makePipeline(@"Surface", true, 0), makePipeline(@"Channel", false, 0)};
+        id<MTLRenderPipelineState> stages[5] = {makePipeline(@"Surface", false, 0),
+            makePipeline(@"Surface", true, 0), makePipeline(@"Channel", false, 0),
+            makePipeline(@"Range", false, 4), makePipeline(@"Range", true, 4)};
         auto air = makePipeline(@"Atmosphere", false, 2), meadow = makePipeline(@"Grass", false, 1);
         auto depthConfig = [MTLDepthStencilDescriptor new];
         depthConfig.depthCompareFunction = MTLCompareFunctionLessEqual;
@@ -269,14 +286,23 @@ int main(int argc, char **argv) {
                 size_t vertexOffset = cursor;
                 cursor += vertices * 40;
                 unsigned count = read();
-                require(kind < 3 && cursor + 4 * count <= world.length && count % 3 == 0, "invalid scene batch");
-                if (shadow && kind == 2) break;
+                require(kind < 5 && cursor + 4 * count <= world.length && count % 3 == 0, "invalid scene batch");
+                if (shadow && kind >= 2) break;
                 if (count > 0) {
                     [encoder setRenderPipelineState:shadow ? depthPipes[kind] : stages[kind]];
                     [encoder setVertexBuffer:world offset:vertexOffset atIndex:5];
                     if (!shadow) {
-                        [encoder setFragmentTexture:kind == 1 ? leaves : grain atIndex:1];
-                        [encoder setFragmentSamplerState:kind == 1 ? clamp : repeat atIndex:1];
+                        if (kind >= 3) {
+                            [encoder setCullMode:MTLCullModeBack];
+                            [encoder setFragmentBytes:&weather length:sizeof(weather) atIndex:2];
+                            [encoder setFragmentTexture:kind == 3 ? grain : woods atIndex:0];
+                            [encoder setFragmentTexture:strata atIndex:1];
+                            [encoder setFragmentSamplerState:repeat atIndex:1];
+                            [encoder setFragmentSamplerState:kind == 3 ? repeat : clamp atIndex:0];
+                        } else {
+                            [encoder setFragmentTexture:kind == 1 ? leaves : grain atIndex:1];
+                            [encoder setFragmentSamplerState:kind == 1 ? clamp : repeat atIndex:1];
+                        }
                         triangles += count / 3;
                     }
                     [encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:count indexType:MTLIndexTypeUInt32
@@ -327,6 +353,10 @@ int main(int argc, char **argv) {
         [render setFragmentTexture:canopy atIndex:2];
         [render setFragmentSamplerState:clamp atIndex:2];
         paint(render, false);
+        [render setCullMode:MTLCullModeNone];
+        [render setFragmentBytes:&shadows length:sizeof(shadows) atIndex:2];
+        [render setFragmentTexture:shadowTexture atIndex:0];
+        [render setFragmentSamplerState:shadowSampler atIndex:0];
 
         auto rgb = [](float r, float g, float b) {
             auto linear = [](float c) { return powf((c + 0.055f) / 1.055f, 2.4f); };
@@ -368,6 +398,52 @@ int main(int argc, char **argv) {
         printf("%s • %d x %d • %u static triangles, %u visible grass tufts\n",
             device.name.UTF8String, width, height, triangles, grass);
         saveImage(image, [NSString stringWithUTF8String:argv[3]]);
+
+        if (profile) {
+            MountainBatch original, dense, optimized, timber;
+            auto baseline = input(@"previous.bin");
+            require(memcmp(world.contents, baseline.contents, 100) == 0, "different cameras or climate");
+            mountainBatches(baseline, original, nullptr);
+            mountainBatches(world, optimized, &timber);
+            dense.load(input(@"dense.bin"), 0);
+            printf("RANGE_TRIANGLES,%u,%u,%u,%u\n", original.count/3, dense.count/3,
+                optimized.count/3, timber.count/3);
+            timeRanges(rp, camera, [&](id<MTLRenderCommandEncoder> encoder, unsigned treatment) {
+                [encoder setFrontFacingWinding:MTLWindingClockwise];
+                [encoder setDepthStencilState:depthState];
+                [encoder setVertexBytes:&globals length:sizeof(globals) atIndex:0];
+                [encoder setVertexBytes:&light length:sizeof(light) atIndex:1];
+                [encoder setVertexBytes:&weather length:sizeof(weather) atIndex:2];
+                [encoder setFragmentBytes:&globals length:sizeof(globals) atIndex:0];
+                [encoder setFragmentBytes:&light length:sizeof(light) atIndex:1];
+                if (treatment == 0) {
+                    [encoder setCullMode:MTLCullModeNone];
+                    [encoder setRenderPipelineState:stages[0]];
+                    [encoder setFragmentBytes:&shadows length:sizeof(shadows) atIndex:2];
+                    [encoder setFragmentBytes:&weather length:sizeof(weather) atIndex:3];
+                    [encoder setFragmentTexture:shadowTexture atIndex:0];
+                    [encoder setFragmentSamplerState:shadowSampler atIndex:0];
+                    [encoder setFragmentTexture:grain atIndex:1];
+                    [encoder setFragmentSamplerState:repeat atIndex:1];
+                    original.draw(encoder);
+                } else {
+                    [encoder setCullMode:MTLCullModeBack];
+                    [encoder setRenderPipelineState:stages[3]];
+                    [encoder setFragmentBytes:&weather length:sizeof(weather) atIndex:2];
+                    [encoder setFragmentTexture:grain atIndex:0];
+                    [encoder setFragmentSamplerState:repeat atIndex:0];
+                    [encoder setFragmentTexture:strata atIndex:1];
+                    [encoder setFragmentSamplerState:repeat atIndex:1];
+                    (treatment == 1 ? dense : optimized).draw(encoder);
+                    if (timber.count) {
+                        [encoder setRenderPipelineState:stages[4]];
+                        [encoder setFragmentTexture:woods atIndex:0];
+                        [encoder setFragmentSamplerState:clamp atIndex:0];
+                        timber.draw(encoder);
+                    }
+                }
+            });
+        }
     }
     return 0;
 }

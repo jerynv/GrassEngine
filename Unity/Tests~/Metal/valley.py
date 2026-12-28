@@ -10,7 +10,7 @@ from prepare import SHADERS, compile_shader, run
 
 def build(options):
     count = 0
-    for shader in ("Valley", "ValleyWater", "ValleySky"):
+    for shader in ("Valley", "ValleyWater", "ValleySky", "ValleyRanges"):
         text = (SHADERS / (shader + ".shader")).read_text()
         common = re.search(r"HLSLINCLUDE(.*?)ENDHLSL", text, re.S)[1]
         for program in re.findall(r"HLSLPROGRAM(.*?)ENDHLSL", text, re.S):
@@ -19,7 +19,8 @@ def build(options):
             source = Path(vertex + ".hlsl")
             source.write_text(common + "\n" + program)
             for entry, target in ((vertex, "vs_6_0"), (fragment, "ps_6_0")):
-                for leaves in ((), ("VALLEY_LEAVES",)) if shader == "Valley" else ((),):
+                foliage = {"Valley": "VALLEY_LEAVES", "ValleyRanges": "VALLEY_WOODS"}.get(shader)
+                for leaves in ((), (foliage,)) if foliage else ((),):
                     variants = [leaves]
                     if shader == "Valley" and target == "ps_6_0":
                         variants.append(leaves + ("LOD_FADE_CROSSFADE",))
@@ -27,14 +28,16 @@ def build(options):
                         variants += [leaves + (shadow, "_SHADOWS_SOFT_MEDIUM", "FOG_EXP2")
                                      for shadow in ("_MAIN_LIGHT_SHADOWS", "_MAIN_LIGHT_SHADOWS_CASCADE",
                                                     "_MAIN_LIGHT_SHADOWS_SCREEN")]
+                    if entry in ("RangeVertex", "RangeFragment"):
+                        variants.extend([leaves + ("FOG_LINEAR",), leaves + ("FOG_EXP2",)])
                     if "NormalFragment" in entry:
                         variants.append(leaves + ("_GBUFFER_NORMALS_OCT",))
                     if entry == "SurfaceShadowVertex":
                         variants.append(leaves + ("_CASTING_PUNCTUAL_LIGHT_SHADOW",))
                     for defines in variants:
                         compile_shader(options, source, entry, target, defines)
-                        if defines == ("VALLEY_LEAVES",):
-                            run(options.spirv_cross, entry + "VALLEY_LEAVES.spv", "--msl", "--msl-version",
+                        if foliage and defines == (foliage,):
+                            run(options.spirv_cross, entry + foliage + ".spv", "--msl", "--msl-version",
                                 "24000", "--output", entry + "Leaves.metal")
                         count += 1
     # Exercise the package's single-directional-shadow receiver in the standalone render.

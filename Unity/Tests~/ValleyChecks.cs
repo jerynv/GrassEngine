@@ -138,6 +138,13 @@ static class ValleyChecks
                 WriteVector(file, target);
             }
             file.Write((int)map.Climate);
+            using var mountainViews = new BinaryWriter(File.Create(Path.Combine(output, "views.bin")));
+            foreach (var view in new[] { ValleyView.Overlook, ValleyView.NorthFace, ValleyView.HighPass })
+            {
+                map.Camera(view, out var eye, out var target);
+                WriteVector(mountainViews, eye);
+                WriteVector(mountainViews, target);
+            }
         }
         void Batch(ValleyMesh mesh, int kind)
         {
@@ -171,8 +178,19 @@ static class ValleyChecks
         ValleyGeometry.Channel(map, terrain);
         int water = terrain.Indices.Count / 3;
         Batch(terrain, 2);
-        ValleyGeometry.Ridge(map, terrain);
-        Batch(terrain, 0);
+        ValleyGeometry.Ridge(map, terrain, 1, grove.FarLeaves);
+        Batch(terrain, 3);
+        Batch(grove.FarLeaves, 4);
+        ValleyGeometry.VerifyRange(map, terrain, grove.FarLeaves, true);
+        if (output != null)
+        {
+            var dense = ValleyGeometry.DenseReference(map, terrain);
+            VerifyMesh(dense);
+            using var reference = new BinaryWriter(File.Create(Path.Combine(output, "dense.bin")));
+            WriteList(reference, dense.Vertices);
+            WriteList(reference, dense.Indices);
+        }
+        Console.WriteLine($"Ranges {terrain.Vertices.Count:N0} vertices, {terrain.Indices.Count/3:N0} triangles, {grove.FarLeaves.Vertices.Count/4:N0} stands.");
         Check(near < 1800000 && far < 0.5 * near && water < 75000, "Unbounded geometry");
         Console.WriteLine($"Valley {map.Seed} • {near:N0}/{far:N0} near/far plant + rock triangles, {water:N0} water triangles");
     }
@@ -282,7 +300,8 @@ static class ValleyChecks
             Hydrology(map);
             Plants(map);
             climates.Add(map.Climate);
-            foreach (var view in new[] { ValleyView.RiverBank, ValleyView.MeadowEdge, ValleyView.Watershed, ValleyView.UpperRiver })
+            foreach (var view in new[] { ValleyView.RiverBank, ValleyView.MeadowEdge, ValleyView.Watershed, ValleyView.UpperRiver,
+                ValleyView.Overlook, ValleyView.NorthFace, ValleyView.HighPass })
             {
                 map.Camera(view, out var eye, out var target);
                 Check(eye.Y > map.Elevation(eye.X, eye.Z) && eye.Y > map.Water(eye.Z) &&
@@ -302,14 +321,27 @@ static class ValleyChecks
         if (int.TryParse(Environment.GetEnvironmentVariable("VALLEY_SWEEP"), out int rounds) && rounds > 0)
         {
             var reaches = new int[4];
+            var envelope = new List<float>();
+            var ridge = new ValleyMesh();
+            var woods = new ValleyMesh();
             for (uint i = 0; i < rounds; i++)
             {
                 int seed = unchecked((int)GroveRandom.Mix(i + 75123));
                 var map = new ValleyLandscape(seed);
-                try { Hydrology(map); }
+                try
+                {
+                    Hydrology(map);
+                    ValleyGeometry.Ridge(map, ridge, 1, woods);
+                    ValleyGeometry.VerifyRange(map, ridge, woods, false);
+                    if (i < 48) ValleyGeometry.DenseReference(map, ridge, envelope);
+                }
                 catch (InvalidOperationException ex) { throw new InvalidOperationException($"Seed {seed} {map.Reach}", ex); }
                 reaches[(int)map.Reach]++;
             }
+            envelope.Sort();
+            Console.WriteLine($"Skyline across {Math.Min(rounds, 48)} additional seeds, {envelope.Count} rays. " +
+                $"p95 {envelope[envelope.Count * 95 / 100]:F3} px, p99 {envelope[envelope.Count * 99 / 100]:F3} px, " +
+                $"max {envelope[^1]:F3} px, {envelope.FindAll(error => error > 1).Count} over one pixel.");
             Console.WriteLine($"Passed hydrology and census for {rounds} additional seeds • {string.Join("/", reaches)}");
         }
         Geometry(baseline, output);
@@ -322,6 +354,8 @@ static class ValleyChecks
         {
             File.WriteAllBytes(Path.Combine(output, "atlas.bin"), MemoryMarshal.AsBytes(atlas.Pixels.AsSpan()).ToArray());
             File.WriteAllBytes(Path.Combine(output, "noise.bin"), atlas.Noise);
+            File.WriteAllBytes(Path.Combine(output, "woods.bin"), MemoryMarshal.AsBytes(ValleyWoods.Canopy.AsSpan()).ToArray());
+            File.WriteAllBytes(Path.Combine(output, "strata.bin"), MemoryMarshal.AsBytes(ValleyStrata.Tile.AsSpan()).ToArray());
             File.WriteAllBytes(Path.Combine(output, "reflection.bin"), MemoryMarshal.AsBytes(reflection.AsSpan()).ToArray());
             File.WriteAllBytes(Path.Combine(output, "roots.bin"), MemoryMarshal.AsBytes(layout.Roots.AsSpan()).ToArray());
             File.WriteAllBytes(Path.Combine(output, "patches.bin"), MemoryMarshal.AsBytes(layout.Patches.AsSpan()).ToArray());

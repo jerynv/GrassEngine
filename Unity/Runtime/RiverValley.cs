@@ -40,6 +40,8 @@ namespace GrassEngine
         public bool groundCollision = true;
         [Tooltip("Tufts per metre on each axis. Change with Rebuild.")]
         [Range(1, 5)] public float grassDensity = ValleyLandscape.GrassRate;
+        [Tooltip("Vertical relief beyond the planted valley. Apply with Rebuild.")]
+        [Range(0.5f, 1.3f)] public float mountainRelief = 1;
         [Range(0, 2)] public float wind = 1;
         [Tooltip("Optional contact at the feet, in the same world coordinates as the meadow.")]
         public Transform interactor;
@@ -60,6 +62,8 @@ namespace GrassEngine
         public ValleyClimate Climate => map?.Climate ?? ValleyClimate.MixedForest;
         public GrassField Field { get; private set; }
         public const float Width = ValleyLandscape.Width;
+        /// <summary>Includes the far divide from anywhere in the demo square.</summary>
+        public const float RecommendedFarClip = 15000;
 
         /// <summary>Plant indices remain stable across seasons. Rock and grass batches are excluded.</summary>
         public bool TryPlant(int index, out ValleyPlant plant)
@@ -121,7 +125,7 @@ namespace GrassEngine
         readonly List<Object> generated = new List<Object>(98);
         GameObject scene;
         ValleyLandscape map;
-        Material surface, foliage, channel, atmosphere, appliedGrass;
+        Material surface, foliage, channel, atmosphere, ranges, woods, appliedGrass;
         Camera viewer;
         Light sun;
         Vector3 origin, originalPosition;
@@ -208,6 +212,28 @@ namespace GrassEngine
                 material.SetTexture("_Grain", grain);
                 return material;
             }
+            var scree = Own(new Texture2D(ValleyStrata.Size, ValleyStrata.Size, TextureFormat.RGBA32, true, true)
+            {
+                name = "Eroded bedrock", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear
+            });
+            scree.SetPixelData(ValleyStrata.Tile, 0);
+            scree.Apply(true, true);
+            ranges = MaterialFor("ValleyRanges");
+            ranges.SetTexture("_Strata", scree);
+            if (ValleyWoods.Density(map.Climate) > 0)
+            {
+                var stands = Own(new Texture2D(ValleyWoods.Size * ValleyWoods.Groups, ValleyWoods.Size,
+                    TextureFormat.RGBA32, true, true)
+                {
+                    name = "Timberline", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear
+                });
+                stands.SetPixelData(ValleyWoods.Canopy, 0);
+                stands.Apply(true, true);
+                woods = MaterialFor("ValleyRanges");
+                woods.SetTexture("_Strata", stands);
+                woods.EnableKeyword("VALLEY_WOODS");
+                woods.renderQueue = (int)RenderQueue.AlphaTest;
+            }
             surface = MaterialFor("Valley");
             foliage = MaterialFor("Valley");
             foliage.SetTexture("_Leaves", leaves);
@@ -245,7 +271,7 @@ namespace GrassEngine
             var renderer = go.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = casts ? ShadowCastingMode.On : ShadowCastingMode.Off;
-            renderer.motionVectorGenerationMode = material == channel ?
+            renderer.motionVectorGenerationMode = material == channel || material == ranges || material == woods ?
                 MotionVectorGenerationMode.Camera : MotionVectorGenerationMode.Object;
             if (collision) go.AddComponent<MeshCollider>().sharedMesh = mesh;
             mesh.UploadMeshData(true);
@@ -291,8 +317,9 @@ namespace GrassEngine
             }
             ValleyGeometry.Channel(map, mesh);
             Batch("River and tributary", null, mesh, channel, false);
-            ValleyGeometry.Ridge(map, mesh);
-            Batch("Distant ridges", null, mesh, surface, false);
+            ValleyGeometry.Ridge(map, mesh, mountainRelief, grove.FarLeaves);
+            Batch("Mountain ranges", null, mesh, ranges, false);
+            if (woods) Batch("Timberline", null, grove.FarLeaves, woods, false);
         }
 
         void PlantGrass()
@@ -329,7 +356,7 @@ namespace GrassEngine
             preview = true;
             viewer.orthographic = false;
             viewer.nearClipPlane = 0.09f;
-            viewer.farClipPlane = 860;
+            viewer.farClipPlane = RecommendedFarClip;
             viewer.clearFlags = CameraClearFlags.Skybox;
             RenderSettings.skybox = atmosphere;
             PoseCamera();
@@ -359,7 +386,8 @@ namespace GrassEngine
             var position = new Vector3(eye.X, eye.Y, eye.Z);
             var look = new Vector3(target.X, target.Y, target.Z);
             viewer.transform.SetPositionAndRotation(origin + position, Quaternion.LookRotation(look - position));
-            viewer.fieldOfView = view == ValleyView.Watershed ? 57 : 51;
+            viewer.fieldOfView = view == ValleyView.Watershed ? 57 :
+                view == ValleyView.NorthFace ? 26 : view == ValleyView.HighPass ? 44 : 51;
         }
 
         void ApplyWeather()
@@ -374,11 +402,15 @@ namespace GrassEngine
                 material.SetFloat("_Climate", (float)map.Climate);
             }
             Weather(surface);
+            Weather(ranges);
+            if (woods) Weather(woods);
             Weather(foliage);
             Weather(channel);
             Weather(atmosphere);
             appliedRange = Field.drawDistance;
-            surface.SetFloat("_CoverRange", 1 / Mathf.Max(1, appliedRange));
+            float inverseRange = 1 / Mathf.Max(1, appliedRange);
+            surface.SetFloat("_CoverRange", inverseRange);
+            ranges.SetFloat("_CoverRange", inverseRange);
             Field.windStrength = 0.24f * strength;
             appliedGrass = Field.InstanceMaterial;
             if (!appliedGrass) return;
@@ -452,6 +484,7 @@ namespace GrassEngine
             sun = null;
             map = null;
             appliedGrass = null;
+            woods = null;
             borrowedCamera = borrowedSun = preview = false;
         }
     }

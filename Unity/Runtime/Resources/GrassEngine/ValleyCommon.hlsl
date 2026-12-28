@@ -25,6 +25,38 @@ half Grain(float2 p)
     return SAMPLE_TEXTURE2D(_Grain, sampler_Grain, (p + 0.5) / 256).r;
 }
 
+// Playable ground and its extension share the same edge vertices and material.
+half3 ValleySoil(half3 color, half3 n, float3 world, half kind, float bank, half cover)
+{
+    float2 uv = world.xz + world.y * float2(0.581, -0.704);
+    half grain = Grain(uv * 5.4) * 0.47 + Grain(uv * 27.1) * 0.33 + Grain(uv * 82) * 0.2;
+    color *= 0.585 + 0.81 * grain;
+    if (kind < 0.5 && bank > 0.74)
+    {
+        if (_Climate > 2.5 && _Climate < 5.5) color *= half3(1.12, 1.01, 0.96);
+        if (_Season < 0.5) color *= half3(0.97, 1.12, 0.98);
+        else if (_Season > 1.5) color *= half3(1.29, 0.93, 0.93);
+    }
+    if (_Season > 2.5)
+    {
+        half snow = smoothstep(0.62, 1.02, n.y + 0.18 * (grain - 0.5));
+        if (kind < 0.5) snow *= smoothstep(0.06, 0.89, bank);
+        color = lerp(color, half3(0.894, 0.925, 0.955), snow);
+    }
+    if (cover > 0)
+    {
+        // Match the disappearing geometric cover with stationary, seeded
+        // colour on the actual meadow footprint. Reuse soil grain and light.
+        half range = distance(world, _WorldSpaceCameraPos) * _CoverRange;
+        half weight = cover * smoothstep(0.44, 0.91, range);
+        half3 straw = _Season > 2.5 ? half3(0.64, 0.59, 0.48) :
+            _Season > 1.5 ? half3(0.516, 0.396, 0.161) :
+            _Season < 0.5 ? half3(0.352, 0.483, 0.145) : half3(0.338, 0.411, 0.132);
+        color = lerp(color, straw * (0.79 + 0.42 * grain), weight * (0.62 - 0.34 * grain));
+    }
+    return color;
+}
+
 half3 Haze(half3 color, float3 world, half fog)
 {
     float d = distance(world, _WorldSpaceCameraPos);

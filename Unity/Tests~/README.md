@@ -10,7 +10,7 @@ With .NET 8, run the following from the Unity package root. The executable compi
 dotnet run --project "Tests~/MeadowChecks.csproj" -c Release
 ```
 
-Set `VALLEY_SWEEP=512` to add the longer drainage and plant census run. Pass a directory after `--` to export the meadow GPU fixture. An optional second directory exports the valley, followed by an optional signed integer seed. The tests validate native data layouts, overlapping and rotated grids, slopes, exclusions, repeatability, LOD correspondence and the sample terrain. They also check connected water, downhill grades, all tree families and growth states, seasonal atlas data, procedural meshes and riverbank masking. The test executable targets .NET 8. Validation used Roslyn and the .NET 10 runtime bundled with Unreal 5.8 with major-version roll-forward enabled. Runtime and sample assemblies were compiled separately against the .NET Standard 2.1 API.
+Set `VALLEY_SWEEP=512` to add the longer drainage, plant census, mountain seam and triangle winding checks. The first 48 seeds also get a dense skyline comparison across 2,048 bearings each. Pass a directory after `--` to export the meadow GPU fixture. An optional second directory exports the valley, followed by an optional signed integer seed. The tests validate native data layouts, overlapping and rotated grids, slopes, exclusions, repeatability, LOD correspondence and the sample terrain. They also check connected water, downhill grades, all tree families and growth states, seasonal atlas data, procedural meshes and riverbank masking. The test executable targets .NET 8. Validation used Roslyn and the .NET 10 runtime bundled with Unreal 5.8 with major-version roll-forward enabled. Runtime and sample assemblies were compiled separately against the .NET Standard 2.1 API.
 
 ## Optional standalone Metal probe
 
@@ -52,7 +52,7 @@ Timing uses each completed Metal command buffer’s `GPUEndTime - GPUStartTime`.
 
 ## Render the seeded valley on Metal
 
-Start in the package root with the same header and compiler paths described above. This standalone probe renders a single frame and records no timing data. Reserve a few hundred megabytes in the temporary directory for the generated fixture and compiler outputs.
+Start in the package root with the same header and compiler paths described above. By default the standalone probe renders a single frame. The optional timing run is described below. Reserve a few hundred megabytes in the temporary directory for the generated fixture and compiler outputs.
 
 ```sh
 GRASS_PACKAGE="$PWD"
@@ -73,9 +73,12 @@ python3 "$GRASS_PACKAGE/Tests~/Metal/valley.py" \
 ./ValleyProbe 3 0 river-winter.png
 ./ValleyProbe 3 4 winter-ridge-hard.png --hard
 ./ValleyProbe 3 4 winter-ridge-smooth.png
+./ValleyProbe 1 5 mountains-overlook.png
+./ValleyProbe 1 6 mountains-north-face.png
+./ValleyProbe 1 7 mountains-high-pass.png
 ```
 
-Pass the same DXC and SPIRV-Cross options to both Python scripts. `prepare.py` builds the grass stages and DXC driver used by `valley.py`. The arguments select season (0 spring, 1 summer, 2 autumn, 3 winter), camera (0 river bank, 1 watershed, 2 meadow edge, 3 upper river, 4 fixed ridge) and destination PNG. The optional `--hard` control selects the original `CullTufts` kernel, hard mesh switches and no distant meadow tint. Camera 4 looks from (−16, 17, −75) toward (−3, 0, −20) in the seed 1337 valley.
+Pass the same DXC and SPIRV-Cross options to both Python scripts. `prepare.py` builds the grass stages and DXC driver used by `valley.py`. The arguments select season (0 spring, 1 summer, 2 autumn, 3 winter), camera (0 river bank, 1 watershed, 2 meadow edge, 3 upper river, 4 fixed ridge, 5 overlook, 6 north face, 7 high pass) and destination PNG. The optional `--hard` control selects the original `CullTufts` kernel, hard mesh switches and no distant meadow tint. Camera 4 looks from (−16, 17, −75) toward (−3, 0, −20) in the seed 1337 valley.
 
 To reproduce the other gallery images, export the fixture again with the corresponding seed. The shader build is shared across seeds. Run `./ValleyProbe 1 CAMERA OUTPUT.png` for the summer views.
 
@@ -87,3 +90,21 @@ To reproduce the other gallery images, export the fixture again with the corresp
 | 10 / 6 | 0 | Red gorge / lowland fen |
 
 See [the valley validation notes](../Documentation~/RiverValley.md) for render settings and limitations.
+
+## Compare the mountain passes
+
+Start with the seed 1337 fixture and compiled probe above. The previous implementation comes from the repository at `b3e95be`. The commands below extract only its Unity source and tests into scratch space.
+
+```sh
+cd "$GRASS_SCRATCH"
+mkdir -p previous
+git -C "$GRASS_PACKAGE" archive b3e95be Runtime 'Tests~' 'Samples~' | tar -xf - -C previous
+dotnet run --project previous/Tests~/MeadowChecks.csproj -c Release -- \
+  previous/fixture previous/valley 1337
+cp previous/valley/scene.bin valley/previous.bin
+./ValleyProbe 1 5 mountains-previous.png --previous
+python3 "$GRASS_PACKAGE/Tests~/measure_ranges.py" previous mountains-cpu.csv
+python3 "$GRASS_PACKAGE/Tests~/Metal/measure_ranges.py" mountains-gpu.csv
+```
+
+The CPU comparison builds the previous and current geometry in one .NET process, each with its own namespace. The GPU comparison uses the same camera matrices, render targets and season for all treatments. It reads the exported dense control from `valley/dense.bin`. Each command buffer contains 24 complete forward passes, including clear and resolve. See [measurements and limitations](../Documentation~/MountainRanges.md).

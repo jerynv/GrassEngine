@@ -5,7 +5,7 @@ using System.Numerics;
 namespace GrassEngine
 {
     public enum ValleySeason { Spring, Summer, Autumn, Winter }
-    public enum ValleyView { RiverBank, Watershed, MeadowEdge, ExistingCamera, UpperRiver }
+    public enum ValleyView { RiverBank, Watershed, MeadowEdge, ExistingCamera, UpperRiver, Overlook, NorthFace, HighPass }
     public enum ValleyReach { DeepPool, Rapids, RiverIsland, PointBar }
     public enum ValleyClimate { MixedForest, PineHighlands, WetGlen, SunnyMeadow, ChalkDowns, FireRegrowth, LowlandFen, RedGorge }
 
@@ -392,6 +392,21 @@ namespace GrassEngine
 
         public void Camera(ValleyView view, out Vector3 eye, out Vector3 target)
         {
+            if (view == ValleyView.Overlook || view == ValleyView.NorthFace || view == ValleyView.HighPass)
+            {
+                float yaw = MathF.Atan2(MainX(-32) - MainX(-53), 21);
+                float east = MathF.Sin(yaw), north = MathF.Cos(yaw);
+                Vector3 forward = new Vector3(east, 0, north), right = new Vector3(north, 0, -east);
+                eye = view == ValleyView.Overlook ? new Vector3(0, 42, -78) :
+                    view == ValleyView.NorthFace ? new Vector3(22 * ForkSide, 67, 48) :
+                    new Vector3(-36 * ForkSide, 453, -53);
+                float tilt = view == ValleyView.Overlook ? 0.014f : view == ValleyView.HighPass ? 0.137f : 0.276f;
+                if (Climate == ValleyClimate.ChalkDowns || Climate == ValleyClimate.LowlandFen) tilt *= 0.22f;
+                float sideLook = view == ValleyView.Overlook ? 0.084f :
+                    view == ValleyView.NorthFace ? -0.015f : 0.35f * ForkSide;
+                target = eye + 1000 * (forward + right * sideLook + Vector3.UnitY * tilt);
+                return;
+            }
             if (view == ValleyView.UpperRiver)
             {
                 float z = FocusZ - 24;

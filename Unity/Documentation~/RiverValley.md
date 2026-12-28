@@ -1,6 +1,6 @@
 # River Valley in Unity 6 URP
 
-**Seed 1337** creates a 192 × 192 m mountain valley with two connected channels, a grass floodplain, mixed woodland and exposed slopes. Positive Z points upstream. The component’s world position sets the centre. Rotation, scale and later transform changes do not move the generated world.
+**Seed 1337** creates a 192 × 192 m mountain valley with two connected channels, a grass floodplain, mixed woodland and exposed slopes. The [two mountain ranges](MountainRanges.md) extend 13.4 km from the centre. Positive Z points upstream. The component’s world position sets the centre. Rotation, scale and later transform changes do not move the generated world.
 
 ![Seed 1337 in autumn, looking upstream from the watershed view](river-autumn.png)
 
@@ -11,7 +11,7 @@ The pictures in this guide are 1600 × 900 standalone Metal renders of the Unity
 Install the package through Package Manager by selecting `package.json`. Use a Unity 6 desktop URP project with the Universal Renderer and linear colour space. Pick one of these starting points.
 
 - For exploration, import the **River Valley** sample. Add **Grass Engine → River Valley Demo** to an empty GameObject, enter Play mode and focus Game view. The demo creates the landscape and manages exploration.
-- For an existing world, add **Grass Engine → River Valley** directly. Set **View** to **Existing Camera** and supply **View Camera** or a camera tagged MainCamera. This preserves the scene’s original lighting and sky. Supply a directional light and enable main-light shadows in the URP asset for shadowed foliage.
+- For an existing world, add **Grass Engine → River Valley** directly. Set **View** to **Existing Camera** and supply **View Camera** or a camera tagged MainCamera. This preserves the scene’s original lighting, sky and clip planes. Set the camera’s far clip to at least `RiverValley.RecommendedFarClip` (15,000 m) to see the whole skyline. Supply a directional light and enable main-light shadows in the URP asset for shadowed foliage.
 
 Preview views use the main or assigned camera and a directional light when available. They create temporary replacements in an empty scene, set the scene’s skybox and restore borrowed settings on disable. Use a single preview at a time. The generated objects and resources are released when the component is disabled. The field runs in Play mode.
 
@@ -25,6 +25,7 @@ Preview views use the main or assigned camera and a directional light when avail
 | 1 / 2 / 3 | Return to river bank / watershed / meadow edge |
 | Space | Cycle spring, summer, autumn, winter |
 | 4 | Frame the upper river |
+| O | Cycle through Overlook, North Face and High Pass |
 | N / P | Go to the next or previous signed seed and regenerate |
 | Y | Jump to the next habitat. Reuse the resulting seed to regenerate it |
 
@@ -90,6 +91,7 @@ public class RiverMarker : MonoBehaviour
 
 - **Seed** accepts signed 32-bit integers. A seed change regenerates the scene on the next update. For immediate access to a new layout, assign `seed` and call `Rebuild()` once. Rebuilding is synchronous. Avoid changing the seed each frame.
 - **Season**, **Wind** and **Interactor** update live. An interactor near the player’s feet presses the GPU grass. Set **Grass Density** between 1 and 5 tufts per metre on each axis, then call **Rebuild**. Lower values reduce both placement and draw costs.
+- **Mountain Relief** scales the distant terrain from 0.5 to 1.3. Set it on **River Valley Demo** or **River Valley**, then choose **Rebuild** in the component menu. The river, planted square and collision surface stay put. Use **O** to see the change in the sample.
 - **Ground Collision** adds a static mesh collider per ground tile. Change it with **Rebuild**. The terrain is a mesh height field. It is independent of Unity Terrain editing tools.
 - **TryRiverPoint** clamps progress between zero downstream and one upstream. **TrySurface** returns false outside the square or before generation. It reports world Y and includes water by default. It follows the same diagonal as each collision triangle. Grass roots use that diagonal too.
 - **TryCurrent** takes a world position, ignores its height and returns the water material’s drift vector in m/s and depth in metres. It returns false on dry land.
@@ -107,7 +109,7 @@ The 513 × 513 height map and its vegetation mask are sampled directly by the me
 
 ### Budget and tradeoffs
 
-Generation caps the square at 300 trees, 430 shrubs, 1,150 stones, 235 wildflower patches, 205 reed stands and 240 ferns. Per-tile limits bound dense local clusters. Far meshes retain the major branches and a wider subset of the same leaf sprays. Small stones and flower details drop out. The decorative mountain ring extends beyond the collision and planting area.
+Generation caps the square at 300 trees, 430 shrubs, 1,150 stones, 235 wildflower patches, 205 reed stands and 240 ferns. Per-tile limits bound dense local clusters. Far meshes retain the major branches and a wider subset of the same leaf sprays. Small stones and flower details drop out. The [distant terrain and forest](MountainRanges.md) are scenery beyond the collision and planting area. They stay fixed when the camera moves.
 
 The plant and rock tiles use a [distance-based crossfade](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/LOD-fadeTransitionWidth.html). During a transition Unity can render both tile meshes and dither the handoff. Enable **LOD Cross Fade** on the [URP asset](https://docs.unity3d.com/6000.0/Documentation/Manual/urp/universalrp-asset.html) and in the [active quality settings](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/QualitySettings-enableLODCrossFade.html) to see it. The component leaves project quality settings alone. The grass transition works independently of these settings.
 
@@ -115,7 +117,7 @@ The plant and rock tiles use a [distance-based crossfade](https://docs.unity3d.c
 
 ![Gradual transition on the snowy bank in a standalone Metal render](winter-ridge-smooth.png)
 
-Compare the far bank with [the same view using hard switches](winter-ridge-hard.png). The seed, light, time and camera match, and each frame selects 20,852 tufts. This probe camera looks upstream from 17 m above the valley origin. It is separate from the four gameplay bookmarks.
+Compare the far bank with [the same view using hard switches](winter-ridge-hard.png). The seed, light, time and camera match, and each frame selects 20,852 tufts. This probe camera looks upstream from 17 m above the valley origin. It is separate from the sample’s seven camera bookmarks.
 
 At the default 74 m grass distance, fixed per-root variation spreads the last visible geometry across roughly 62–74 m. Each tuft starts narrowing and shortening well ahead of its own cutoff. From roughly 33–67 m, the terrain shader gradually adds a seasonal ground colour using the same meadow mask and grain as the planted field. It respects the bank and rock exclusions. This adds no extra terrain draw or texture. Changing `Field.drawDistance` moves both transitions together. The terrain shading cannot reproduce individual blades beyond the draw distance.
 
@@ -128,17 +130,18 @@ Seed 1337 generated 32 oak, 36 birch, 81 spruce, 22 willow, 81 pine, 27 maple an
 | Grass patches / planted tufts | 8,100 / 210,078 |
 | Potential blades before culling and detail selection | 2,520,936 |
 | Near / distant plant and rock triangles | 1,059,002 / 177,562 |
-| Playable terrain / horizon triangles | 524,288 / 163,840 |
-| Water triangles including horizon extensions | 37,492 |
+| Playable terrain / mountain triangles | 524,288 / 92,740 |
+| Foothill forest triangles | 6,386 |
+| Water triangles including horizon extensions | 35,283 |
 
-The default field uses about 39 MiB of grass buffers, including 3.96 MiB for the current and previous shape. The near meshes, water, ground and horizon total about 79 MiB in vertex and index payloads using Unity’s selected 16- or 32-bit index formats. These estimates exclude distant batches, texture mipmaps, collision data, retained CPU fields, rebuild staging and driver overhead. The renderer targets desktop GPUs. Profile the complete valley in a standalone player before setting a frame budget.
+The default field uses about 39 MiB of grass buffers, including 3.96 MiB for the current and previous shape. The near meshes, water, ground and horizon total about 77.3 MiB in vertex and index payloads using Unity’s selected 16- or 32-bit index formats. These estimates exclude far plant LODs, textures, collision data, retained CPU fields, rebuild staging and driver overhead. The renderer targets desktop GPUs. Profile the complete valley in a standalone player before setting a frame budget.
 
 ## Validation
 
 The [reproduction guide](../Tests~/README.md) describes the CPU fixtures and Metal probe. Unity Editor was unavailable. Actual import, Play mode input, Unity collision cooking, LOD switching, URP scheduling and player frame time require engine-level verification.
 
 - Roslyn compiled the runtime and both separate samples against Unity 6000.0.85 module references and .NET Standard 2.1 with warnings treated as errors. The demo compiled with legacy input, the [Unity Input System 1.14.2](https://packages.unity.com/com.unity.inputsystem/-/com.unity.inputsystem-1.14.2.tgz) and input disabled. The Input System reference was built from the package source for this check.
-- Ten seeds covering every climate, including the signed integer extrema, passed channel-grade, flood-fill connectivity, habitat, camera and count checks. A separate 512-seed run checked flow, wet connectivity, island separation, root heights and plant counts. The tests also verify repeated mesh generation, every tree family and state, finite vertices, valid triangle indices, both LODs, atlas coverage and the grass exclusion mask. The original eleven meadow fixture binaries remained byte-identical.
-- DXC compiled 52 valley stages and variants including the ten tile crossfade fragments, plus four shadow receivers against URP [17.0.3](https://github.com/Unity-Technologies/Graphics/tree/7df184c4d06701cf7e1782ef585f4e0d506331e5) and [17.0.4](https://github.com/Unity-Technologies/Graphics/tree/52dcb5726277b769559de8bf0155f7b021bea913). The 45 translated Metal stages across the meadow and valley matched between revisions. The seed 1337 roots, patches, atlas, grain and reflection fixtures matched version 0.3.0 byte for byte. The scene file now carries the grass mask on each terrain vertex.
-- The standalone probe ran on an Apple M5 Pro, with four-sample MSAA, a warm directional light, ambient spherical harmonics and a single 3072 × 3072 directional shadow map. Ground and vegetation cast shadows. River, terrain, foliage and grass receive them. Grass shadow casting is omitted in the probe. All vegetation tiles use their near meshes. The GPU evaluates the actual meadow visibility, wind and blade LOD kernels. The images use two seconds of simulation time and no postprocessing.
-- The seed 1337 captures submitted 1,784,622 non-grass triangles each. Spring, summer, autumn and winter selected 22,495, 24,896, 2,768 and 24,896 grass tufts respectively. The summer rapids view selected 22,827 tufts. These are coverage counts from the probe. The [transition checks and paired timing study](Validation.md) measure separate grass workloads.
+- Ten seeds covering every climate, including the signed integer extrema, passed channel-grade, flood-fill connectivity, habitat, camera and count checks. A separate 512-seed run checked flow, wet connectivity, island separation, root heights, plant counts, the terrain seam, triangle winding and the mountain vertex budget. The tests also verify repeated mesh generation, every tree family and state, finite vertices, valid triangle indices, both LODs, atlas coverage and the grass exclusion mask. All 14 meadow fixture binaries matched 0.3.1 byte for byte.
+- DXC compiled 74 valley stages and variants including the ten tile crossfade fragments, plus four shadow receivers against URP [17.0.3](https://github.com/Unity-Technologies/Graphics/tree/7df184c4d06701cf7e1782ef585f4e0d506331e5) and [17.0.4](https://github.com/Unity-Technologies/Graphics/tree/52dcb5726277b769559de8bf0155f7b021bea913). The 57 translated Metal stages across the meadow and valley matched between revisions. The seed 1337 roots, patches, atlas, grain and reflection fixtures matched version 0.3.1 byte for byte.
+- The standalone probe ran on an Apple M5 Pro, with four-sample MSAA, a warm directional light, ambient spherical harmonics and a single 3072 × 3072 directional shadow map. Ground and vegetation cast shadows. River, playable terrain, foliage and grass receive them. The mountains and distant forest use direct and ambient light without shadow maps. Grass shadow casting is omitted in the probe. All vegetation tiles use their near meshes. The GPU evaluates the actual meadow visibility, wind and blade LOD kernels. The images use two seconds of simulation time and no postprocessing.
+- The seed 1337 captures submitted 1,717,699 non-grass triangles each. Spring, summer, autumn and winter selected 22,495, 24,896, 2,768 and 24,896 grass tufts respectively. The summer rapids view selected 22,827 tufts. These are coverage counts from the probe. The [transition checks and paired timing study](Validation.md) measure separate grass workloads.
