@@ -1,5 +1,7 @@
 # River Valley 0.3.1
 
+This field guide records the valley before the mountain update. [Version 0.4.0](mountains/README.md) keeps the planting near the river and extends the horizon in both engines.
+
 [Explore the field guide](valley/index.html) · [Eight habitats in 43 seconds](valley/EightHabitats.mp4) · [One year in 25 seconds](valley/RiverValley.mp4) · [Frame measurements](valley/measurements/README.md)
 
 The Mac app opens on the floodplain. Walk upstream or press **U** for the habitat tour. To try a new place without launching the game, open `docs/valley/index.html` locally and choose **Seed map**. It runs a WebAssembly build of the [same C++ landscape model](../Unreal/GrassEngine/Source/GrassEngine/Public/ValleyModel.h) used by the Unreal plugin.

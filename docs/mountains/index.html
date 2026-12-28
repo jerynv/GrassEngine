@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grass Engine · The mountains above River Valley</title>
+<style>
+* { box-sizing: border-box }
+:root {
+  color-scheme: light dark;
+  --ink: var(--foreground, light-dark(#182921,#edf3ed));
+  --quiet: var(--muted-foreground, light-dark(#54645b,#b5c4bd));
+  --line: var(--border, light-dark(#d7dfd9,#39473f));
+  --mark: var(--chart-2, light-dark(#117865,#72dbb8));
+  --pale: color-mix(in srgb, var(--ink) 7%, transparent);
+  --mono: var(--font-mono, ui-monospace, Menlo, monospace);
+}
+body { color: var(--ink); font: 14px/1.45 var(--font-sans, -apple-system, system-ui, sans-serif); margin: 0 }
+main { max-width: 1152px; margin: auto }
+button, select { font: inherit; color: inherit; cursor: pointer; background: transparent; border: 0 }
+button { padding: 8px 1px; white-space: nowrap; color: var(--quiet); border-bottom: 2px solid transparent }
+button[aria-pressed=true] { color: var(--ink); font-weight: 620; border-color: var(--mark) }
+button:hover { color: var(--ink) }
+button:focus-visible,select:focus-visible { outline: 2px solid var(--ring, var(--mark)); outline-offset: 2px }
+nav,header,footer,.options { display: flex; align-items: center; flex-wrap: wrap }
+nav { gap: 0 clamp(12px,3vw,26px); margin-bottom: 10px; font-size: 13px }
+header,footer { gap: 6px 12px; justify-content: space-between }
+strong { font-weight: 620 }
+#viewport {
+  position: relative; overflow: hidden; aspect-ratio: 16/9; isolation: isolate;
+  border-radius: var(--radius, 10px); --split: 23%; background: #556b71;
+  cursor: ew-resize; user-select: none; -webkit-user-select: none; touch-action: pan-y;
+}
+img,.scene,#heightSet,#viewport input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0 }
+img { pointer-events: none; object-fit: cover }
+.hills,.full { clip-path: inset(0 calc(100% - var(--split)) 0 0) }
+#viewport:not(.dense) .full, #viewport.dense .hills { display: none }
+#viewport input { z-index: 4; cursor: ew-resize; opacity: 0; touch-action: pan-y }
+#level { width: clamp(134px, 30vw, 310px); margin: 0; accent-color: var(--mark); cursor: ew-resize }
+#relief { min-height: 29px }
+.changing .seam { display:none }
+#viewport:focus-within { outline: 2px solid var(--ring, var(--mark)); outline-offset: 3px }
+.seam { position:absolute; pointer-events:none; inset:0 auto 0 var(--split); width:2px; margin-left:-1px;
+  background: white; box-shadow: 0 0 6px #1117; transition: opacity .1s }
+.seam::after {
+  content:'‹ ›'; white-space:pre; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  width:32px; height:32px; border:1px solid #fff; border-radius:50%; text-align:center;
+  font: 600 17px/29px system-ui; color:#162922; background:#fffc; box-shadow:0 2px 7px #0004;
+}
+.tag { position: absolute; top: 10px; font: 560 12px/1.4 var(--font-sans,system-ui);
+  border-radius: 5px; color: white; padding: 4px 8px; background: #0a1d23ad; backdrop-filter: blur(6px) }
+#left { left:10px }
+#right { right:10px }
+footer { margin: 10px 0 20px; font-size: 12px; color: var(--quiet) }
+.options { gap: 8px }
+[hidden] { display:none !important }
+select { font-size: 12px; color: var(--ink); border-radius: 6px; padding: 5px;
+  border:1px solid var(--line); max-width:100% }
+option { color: var(--ink); background: var(--background,Canvas) }
+section { border-top: 1px solid var(--line); padding-top: 14px }
+#graph { margin: 12px 0 8px; display:grid; height: 228px; font-variant-numeric: tabular-nums }
+.row { display:grid; grid-template-columns: minmax(128px, 19%) 1fr 88px;
+  column-gap:12px; align-items:center; font-size:12px }
+.track { background:var(--pale); height:9px; border-radius:2px; overflow:hidden }
+.bar { height:100%; background:color-mix(in srgb, var(--quiet) 63%, transparent); border-radius:2px }
+.top .bar { background:var(--mark) }
+.top { font-weight: 640 }
+.number { font:12px var(--mono); text-align: right }
+p { margin:0; color:var(--quiet); font-size:12px; max-width:92ch }
+@media(max-width:600px) {
+  nav { display:grid; grid-template-columns: repeat(4,1fr); gap:0 6px; margin-bottom:7px; font-size:12px }
+  nav button { padding:6px 0 }
+  .row { grid-template-columns: 117px 1fr 78px; column-gap:7px; font-size:11px }
+  .number { font-size:11px }
+  .seam::after { width:26px; height:26px; line-height:23px }
+  .tag { font-size:10px; padding:3px 6px }
+  footer { margin:8px 0 13px }
+  header { font-size:13px }
+  #relief { width:100% }
+  #level { flex:1 }
+}
+</style>
+</head>
+<body>
+<main>
+<nav aria-label="Mountain view">
+  <button aria-pressed="true" aria-controls="overlook">Overlook</button>
+  <button aria-pressed="false" aria-controls="bank">Riverbank</button>
+  <button aria-pressed="false" aria-controls="alpine">High valley</button>
+  <button aria-pressed="false" aria-controls="face">Summit</button>
+  <button aria-pressed="false" aria-controls="gorge">Red gorge</button>
+  <button aria-pressed="false" aria-controls="winter">Winter</button>
+  <button aria-pressed="false" aria-controls="heightSet">Height</button>
+  <button aria-pressed="false" aria-controls="unity">Unity</button>
+</nav>
+<div id="viewport">
+  <div class="scene" id="overlook" data-seed="1337">
+    <img src="overlook.webp" alt="The river below the snowline in summer">
+    <img class="hills" src="overlook-hills.webp" alt="Original hills from the same camera">
+    <img class="full" src="overlook-full.webp" alt="Full mesh from the same camera">
+  </div>
+  <div class="scene" id="bank" data-seed="1337" hidden>
+    <img src="bank.webp" alt="The view upstream from the grass at the water’s edge">
+    <img class="hills" src="bank-hills.webp" alt="Original hills from the same camera">
+    <img class="full" src="bank-full.webp" alt="Full mesh from the same camera">
+  </div>
+  <div class="scene" id="alpine" data-seed="9000" hidden>
+    <img src="alpine.webp" alt="The alpine valley in daylight">
+    <img class="hills" src="alpine-hills.webp" alt="Original hills from the same camera">
+    <img class="full" src="alpine-full.webp" alt="Full mesh from the same camera">
+  </div>
+  <div class="scene" id="face" data-seed="9000" hidden>
+    <img src="face.webp" alt="Snow caught in the gullies of the high peaks">
+    <img class="hills" src="face-hills.webp" alt="Original hills from the same camera">
+    <img class="full" src="face-full.webp" alt="Full mesh from the same camera">
+  </div>
+  <div class="scene" id="gorge" data-seed="206" hidden>
+    <img src="gorge.webp" alt="Sunlit sandstone in the red gorge">
+    <img class="hills" src="gorge-hills.webp" alt="Original hills from the same camera">
+    <img class="full" src="gorge-full.webp" alt="Full mesh from the same camera">
+  </div>
+  <div class="scene" id="winter" data-seed="1337" data-season="Winter" hidden>
+    <img src="winter.webp" alt="The mountains above the river island in winter">
+    <img class="hills" src="winter-hills.webp" alt="The original winter hills from the same camera">
+    <img class="full" src="winter-full.webp" alt="The full winter mesh from the same camera">
+  </div>
+  <div id="heightSet" data-seed="1337" hidden>
+    <img src="height-35.webp" data-scale="35" data-peak="1344" alt="Low foothills at 0.35×" hidden>
+    <img src="height-50.webp" data-scale="50" data-peak="1920" alt="The ridge at 0.50×" hidden>
+    <img src="height-75.webp" data-scale="75" data-peak="2880" alt="The ridge at 0.75×" hidden>
+    <img src="height-95.webp" data-scale="95" data-peak="3648" alt="The ridge at 0.95×" hidden>
+    <img src="overlook.webp" data-scale="100" data-peak="3840" alt="The default height at the overlook">
+    <img src="height-105.webp" data-scale="105" data-peak="4032" alt="The ridge at 1.05×" hidden>
+    <img src="height-125.webp" data-scale="125" data-peak="4800" alt="The ridge at 1.25×" hidden>
+    <img src="height-145.webp" data-scale="145" data-peak="5568" alt="The ridge at 1.45×" hidden>
+    <img src="height-155.webp" data-scale="155" data-peak="5952" alt="The highest summits at 1.55×" hidden>
+  </div>
+  <div class="scene" id="unity" data-seed="1337" hidden>
+    <img src="../../Unity/Documentation~/mountains-overlook.png" alt="The Unity terrain and foliage in the standalone Metal probe">
+    <img class="hills" src="../../Unity/Documentation~/mountains-previous.png" alt="Original hills from the same camera">
+  </div>
+  <span class="tag" id="left">Hills</span>
+  <span class="tag" id="right">Valley</span>
+  <span class="seam" aria-hidden="true"></span>
+  <input type="range" min="0" max="100" value="23" aria-label="Share of the picture showing the reference terrain">
+</div>
+<footer>
+  <span id="place" aria-live="polite">Unreal · Seed 1337 · Summer</span>
+  <label class="options" id="reference">Compare with
+    <select id="control"><option value="hills">Original hills</option><option value="full">Full mesh</option></select>
+  </label>
+  <label class="options" id="relief" hidden>Mountain height
+    <input type="range" min="0" max="8" value="4" id="level">
+  </label>
+</footer>
+<section aria-labelledby="caption">
+  <header><strong id="caption">Unreal rock mesh</strong>
+    <select id="metric" aria-label="Measurement">
+      <optgroup label="Isolated geometry · Metal">
+        <option value="gpu">Mesh GPU time</option>
+        <option value="count">Mean triangles</option>
+        <option value="sky">Worst skyline error</option>
+        <option value="depth">Depth error at p95</option>
+      </optgroup>
+      <optgroup label="Unreal · Whole frame">
+        <option value="frame">Frame GPU median</option>
+        <option value="tail">Frame GPU p95</option>
+      </optgroup>
+      <option value="height">Triangles by height</option>
+      <option value="unity">Unity Metal probe</option>
+    </select>
+  </header>
+  <div id="graph" role="list" aria-live="polite"></div>
+  <p id="note"></p>
+</section>
+</main>
+<script>
+'use strict';
+const find = id => document.getElementById(id);
+const stage = find('viewport');
+const slider = stage.querySelector('input');
+const reference = find('control');
+const level = find('level');
+const heights = [...find('heightSet').querySelectorAll('img')];
+const views = [...document.querySelectorAll('nav button')];
+let active = find('overlook');
+
+function wipe(value) {
+  slider.value = value;
+  stage.style.setProperty('--split', slider.value + '%');
+  find('left').hidden = slider.value < 17;
+  find('right').hidden = slider.value > 81;
+  slider.setAttribute('aria-valuetext', slider.value + '% ' + find('left').textContent + ', ' +
+    (100 - slider.value) + '% ' + find('right').textContent);
+}
+function changeHeight(value) {
+  level.value = Math.round(value);
+  const shot = heights[Number(level.value)];
+  for (const photo of heights) photo.hidden = photo !== shot;
+  const scale = (shot.dataset.scale / 100).toFixed(2) + '×';
+  const peak = Number(shot.dataset.peak).toLocaleString('en-US') + ' m peak';
+  find('left').hidden = find('right').hidden = false;
+  find('left').textContent = scale;
+  find('right').textContent = peak;
+  level.setAttribute('aria-valuetext', scale + ', ' + peak);
+  if (find('metric').value === 'height') draw();
+}
+function update() {
+  const unity = active.id === 'unity';
+  const full = reference.value === 'full' && !unity;
+  const changing = active.id === 'heightSet';
+  stage.classList.toggle('dense', full);
+  stage.classList.toggle('changing', changing);
+  slider.hidden = changing;
+  find('relief').hidden = !changing;
+  find('reference').hidden = unity || changing;
+  if (changing) {
+    find('place').textContent = 'Unreal · Seed 1337 · Camera tilts with the peak';
+    changeHeight(level.value);
+    return;
+  }
+  find('left').textContent = full ? 'Full' : 'Hills';
+  find('right').textContent = unity ? 'Ranges' : 'Valley';
+  find('place').textContent = (unity ? 'Unity · Metal probe' : 'Unreal') +
+    ' · Seed ' + active.dataset.seed + ' · ' + (active.dataset.season || 'Summer');
+  wipe(full ? 50 : 23);
+}
+for (const button of views) {
+  button.addEventListener('click', () => {
+    for (const other of views) other.setAttribute('aria-pressed', String(button === other));
+    active.hidden = true;
+    active = find(button.getAttribute('aria-controls'));
+    active.hidden = false;
+    const metric = find('metric');
+    if (active.id === 'unity') metric.value = 'unity';
+    else if (active.id === 'heightSet') metric.value = 'height';
+    else if (metric.value === 'unity' || metric.value === 'height') metric.value = 'gpu';
+    update();
+    if (metric.value !== 'height') draw();
+  });
+}
+reference.addEventListener('change', update);
+level.addEventListener('input', () => changeHeight(level.value));
+slider.addEventListener('input', () => wipe(slider.value));
+function track(event) {
+  const frame = stage.getBoundingClientRect();
+  const fraction = (event.clientX - frame.left) / frame.width;
+  if (slider.hidden) changeHeight(fraction * level.max);
+  else wipe(fraction * 100);
+}
+stage.addEventListener('pointerdown', event => {
+  event.preventDefault();
+  (slider.hidden ? level : slider).focus({preventScroll:true});
+  stage.setPointerCapture(event.pointerId);
+  track(event);
+});
+stage.addEventListener('pointermove', event => {
+  if (stage.hasPointerCapture(event.pointerId)) track(event);
+});
+stage.addEventListener('dblclick', () => slider.hidden ? changeHeight(4) : wipe(50));
+update();
+
+const measurements = {"mesh":[{"name":"Valley","count":178051,"gpu":0.2494791,"depth":0.07044,"sky":0.0},{"name":"Rings 200","count":164168,"gpu":0.2401667,"depth":0.54033,"sky":17.77124},{"name":"Rings 256","count":268832,"gpu":0.3893125,"depth":0.32923,"sky":16.76282},{"name":"MARTINI 25 m","count":163297,"gpu":0.2626458,"depth":0.68377,"sky":16.72345},{"name":"MARTINI 3 px","count":162181,"gpu":0.26775,"depth":0.28815,"sky":5.03239},{"name":"MARTINI 2 px","count":243236,"gpu":0.3760208,"depth":0.18498,"sky":3.63498},{"name":"MARTINI 1 px","count":402455,"gpu":0.55225,"depth":0.0923,"sky":3.04218},{"name":"Full mesh","count":1048576,"gpu":1.1637709,"depth":0.0,"sky":0.0}],"cameras":[{"name":"Bank · Hills","frame":15.2364,"tail":19.5069},{"name":"Bank · Valley","frame":15.2583,"tail":17.5117},{"name":"Bank · Full","frame":15.8479,"tail":18.9027},{"name":"Overlook · Hills","frame":8.7718,"tail":9.8095},{"name":"Overlook · Valley","frame":9.0322,"tail":9.9431},{"name":"Overlook · Full","frame":9.5079,"tail":11.008},{"name":"Summit · Hills","frame":6.0807,"tail":7.184},{"name":"Summit · Valley","frame":6.1455,"tail":7.4555},{"name":"Summit · Full","frame":6.5079,"tail":7.5709}],"unity":[{"name":"Bank · Hills","unity":0.0695364},{"name":"Bank · Ranges","unity":0.0751354},{"name":"Bank · Full","unity":0.0933203},{"name":"Overlook · Hills","unity":0.0913646},{"name":"Overlook · Ranges","unity":0.1090018},{"name":"Overlook · Full","unity":0.1436146},{"name":"North face · Hills","unity":0.0339783},{"name":"North face · Ranges","unity":0.0789167},{"name":"North face · Full","unity":0.090533},{"name":"Pass · Hills","unity":0.0239497},{"name":"Pass · Ranges","unity":0.0996944},{"name":"Pass · Full","unity":0.1271441}],"heights":[{"name":"0.35× · 1,344 m","height":145040,"percent":"35"},{"name":"0.50× · 1,920 m","height":170796,"percent":"50"},{"name":"0.75× · 2,880 m","height":190406,"percent":"75"},{"name":"0.95× · 3,648 m","height":191354,"percent":"95"},{"name":"1.00× · 3,840 m","height":192724,"percent":"100"},{"name":"1.05× · 4,032 m","height":194280,"percent":"105"},{"name":"1.25× · 4,800 m","height":198946,"percent":"125"},{"name":"1.45× · 5,568 m","height":204604,"percent":"145"},{"name":"1.55× · 5,952 m","height":206586,"percent":"155"}]};
+const units = {
+  height: [0, '', 'Seed 1337 · Rock triangles including the join to the valley. All nine views keep the same river and planting. The full mesh uses 1,052,216 triangles at every height.'],
+  frame: [2, ' ms', 'Apple M5 Pro · Packaged Unreal app at 1600 × 900. Each bar is the median GPU time for 1,080 frames on a moving camera path.'],
+  tail: [2, ' ms', 'Apple M5 Pro · Packaged Unreal app at 1600 × 900. The 95th percentile shows the slower frames on each path. Each bar covers 1,080 frames.'],
+  unity: [4, ' ms', 'Apple M5 Pro · Median time for the terrain and forest at 1600 × 900 with 4× MSAA. Standalone Metal test using the Unity shader and geometry.'],
+  gpu: [4, ' ms', 'Apple M5 Pro · Nine seeds · Four 1600 × 900 views per depth pass. These times cover the rock mesh alone.'],
+  count: [0, '', 'Mean rock triangles across nine seeds. Each mesh spans the same area. The shared valley floor, join and trees are excluded.'],
+  sky: [2, ' px', 'Largest vertical difference from the full mesh across 12 viewpoints per seed. Each view covers the entire horizon in four 2048-pixel projections.'],
+  depth: [4, '%', 'Relative view-depth error where both surfaces are visible. Each bar shows the median of nine per-seed 95th percentiles.']
+};
+function draw() {
+  const key = find('metric').value;
+  const [digits, suffix, note] = units[key];
+  const rows = key === 'unity' ? measurements.unity :
+    key === 'height' ? measurements.heights :
+    key === 'frame' || key === 'tail' ? measurements.cameras : measurements.mesh;
+  find('caption').textContent = rows === measurements.mesh ? 'Unreal rock mesh' :
+    key === 'height' ? 'Rock triangles' :
+    rows === measurements.unity ? 'Unity terrain and trees' : 'Unreal scene';
+  const peak = Math.max(...rows.map(d => d[key]));
+  const format = new Intl.NumberFormat('en-US', {maximumFractionDigits:digits, minimumFractionDigits:digits});
+  const graph = find('graph');
+  graph.replaceChildren();
+  for (const d of rows) {
+    const row = document.createElement('div');
+    const selected = key === 'height' ? d.percent === heights[Number(level.value)].dataset.scale :
+      /Valley$|Ranges$/.test(d.name);
+    row.className = selected ? 'row top' : 'row';
+    row.setAttribute('role','listitem');
+    const track = document.createElement('div');
+    track.className = 'track';
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    bar.style.width = (d[key] / peak * 100) + '%';
+    track.append(bar);
+    const label = document.createElement('span');
+    label.textContent = d.name;
+    const number = document.createElement('span');
+    number.className = 'number';
+    number.textContent = format.format(d[key]) + suffix;
+    row.append(label, track, number);
+    graph.append(row);
+  }
+  find('note').textContent = note + (rows === measurements.mesh ?
+    ' MARTINI labels give the split threshold. Rings use fixed nested grids.' : '');
+}
+find('metric').addEventListener('change', draw);
+draw();
+</script>
+</body>
+</html>

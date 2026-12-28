@@ -1,0 +1,170 @@
+{
+  "overlook": {
+    "view": 11,
+    "seed": 1337,
+    "light": "seeded",
+    "season": "summer",
+    "camera": "(X=-5700.000 Y=-11200.000 Z=5400.000) pitch 6.81 yaw 104.00",
+    "population": {
+      "seed": 1337,
+      "trees": 5803,
+      "deadwood": 322,
+      "shrubs": 2186,
+      "herbs": 12442,
+      "stones": 1752,
+      "grass": 223896
+    },
+    "valley": {
+      "rock": 192724,
+      "timber": 43904,
+      "peak_m": 3840.3
+    },
+    "full": {
+      "rock": 1052216,
+      "timber": 43904,
+      "peak_m": 3840.3
+    },
+    "mean_abs_rgb": 0.2256,
+    "pixels_over_8_pct": 0.6068
+  },
+  "bank": {
+    "view": 10,
+    "seed": 1337,
+    "light": "seeded",
+    "season": "summer",
+    "camera": "(X=997.989 Y=-1600.000 Z=296.696) pitch 5.40 yaw 122.13",
+    "population": {
+      "seed": 1337,
+      "trees": 5803,
+      "deadwood": 322,
+      "shrubs": 2186,
+      "herbs": 12442,
+      "stones": 1752,
+      "grass": 223896
+    },
+    "valley": {
+      "rock": 192724,
+      "timber": 43904,
+      "peak_m": 3840.3
+    },
+    "full": {
+      "rock": 1052216,
+      "timber": 43904,
+      "peak_m": 3840.3
+    },
+    "mean_abs_rgb": 0.2031,
+    "pixels_over_8_pct": 0.2961
+  },
+  "alpine": {
+    "view": 11,
+    "seed": 9000,
+    "light": "day",
+    "season": "summer",
+    "camera": "(X=-5700.000 Y=-11200.000 Z=5400.000) pitch 9.28 yaw 104.00",
+    "population": {
+      "seed": 9000,
+      "trees": 2533,
+      "deadwood": 122,
+      "shrubs": 825,
+      "herbs": 11758,
+      "stones": 2783,
+      "grass": 236074
+    },
+    "valley": {
+      "rock": 186262,
+      "timber": 21112,
+      "peak_m": 4541.1
+    },
+    "full": {
+      "rock": 1052216,
+      "timber": 21112,
+      "peak_m": 4541.1
+    },
+    "mean_abs_rgb": 0.3469,
+    "pixels_over_8_pct": 1.0881
+  },
+  "face": {
+    "view": 12,
+    "seed": 9000,
+    "light": "day",
+    "season": "summer",
+    "camera": "(X=-5700.000 Y=-11200.000 Z=11300.000) pitch 18.78 yaw 96.88",
+    "population": {
+      "seed": 9000,
+      "trees": 2533,
+      "deadwood": 122,
+      "shrubs": 825,
+      "herbs": 11758,
+      "stones": 2783,
+      "grass": 236074
+    },
+    "valley": {
+      "rock": 186262,
+      "timber": 21112,
+      "peak_m": 4541.1
+    },
+    "full": {
+      "rock": 1052216,
+      "timber": 21112,
+      "peak_m": 4541.1
+    },
+    "mean_abs_rgb": 1.5753,
+    "pixels_over_8_pct": 6.3136
+  },
+  "gorge": {
+    "view": 11,
+    "seed": 206,
+    "light": "day",
+    "season": "summer",
+    "camera": "(X=-5700.000 Y=-11200.000 Z=11200.000) pitch 8.91 yaw 119.32",
+    "population": {
+      "seed": 206,
+      "trees": 2448,
+      "deadwood": 126,
+      "shrubs": 1143,
+      "herbs": 7623,
+      "stones": 4507,
+      "grass": 184082
+    },
+    "valley": {
+      "rock": 162322,
+      "timber": 21192,
+      "peak_m": 4314.0
+    },
+    "full": {
+      "rock": 1052216,
+      "timber": 21192,
+      "peak_m": 4314.0
+    },
+    "mean_abs_rgb": 0.1246,
+    "pixels_over_8_pct": 0.3344
+  },
+  "winter": {
+    "view": 11,
+    "seed": 1337,
+    "light": "day",
+    "season": "winter",
+    "camera": "(X=-5700.000 Y=-11200.000 Z=5400.000) pitch 6.81 yaw 104.00",
+    "population": {
+      "seed": 1337,
+      "trees": 5803,
+      "deadwood": 322,
+      "shrubs": 2186,
+      "herbs": 12442,
+      "stones": 1752,
+      "grass": 223896
+    },
+    "valley": {
+      "rock": 192724,
+      "timber": 43904,
+      "peak_m": 3840.3
+    },
+    "full": {
+      "rock": 1052216,
+      "timber": 43904,
+      "peak_m": 3840.3
+    },
+    "mean_abs_rgb": 0.3219,
+    "pixels_over_8_pct": 1.1209
+  }
+}

@@ -1,5 +1,7 @@
 # Grass Engine 0.3.1 verification
 
+For the mountain update, see [0.4.0 terrain measurements](mountains/measurements.md) and [Unity mountain checks](../Unity/Documentation~/MountainRanges.md).
+
 27 December 2026 · Apple M5 Pro · macOS 27.2 · Unreal Engine 5.8
 
 [Matched winter replay](valley/continuity/index.html) · [Grass transition measurements](valley/continuity/README.md) · [Valley validation](VALLEY.md#verification)
