@@ -39,6 +39,12 @@ struct Surface
         std::array<Start,Wedges+1> columns{};
         std::vector<Vertex> points;
         std::vector<uint16_t> steps;
+        // Only the small set of refined faces need a tree. Child numbers
+        // are one-based, with zero denoting a final triangle.
+        struct Split { int mid,left,right,edge; };
+        struct Root { int face,split; };
+        std::vector<Split> splits;
+        std::vector<Root> roots;
         int number=0,border=0,count=0;
         float edge=0;
 
@@ -93,6 +99,31 @@ struct Surface
             return (b.u-a.u)*(r-a.r)-(b.r-a.r)*(u-a.u);
         }
 
+        // The three corners are in the order used by Range::mesh. Bisect
+        // the same edge as the renderer, in the caller's coordinate units.
+        // Keep XY in double precision throughout the descent.
+        void descend(int face,double r,double u,Point& a,Point& b,Point& c) const
+        {
+            if(roots.empty() || face<roots.front().face || face>roots.back().face) return;
+            const auto root=std::lower_bound(roots.begin(),roots.end(),face,
+                [](Root item,int id){return item.face<id;});
+            if(root->face!=face) return;
+            int link=root->split;
+            while(link)
+            {
+                const Split split=splits[link-1];
+                const Point p[3]={a,b,c};
+                a=p[split.edge];
+                b=p[(split.edge+1)%3];
+                c=p[(split.edge+2)%3];
+                const Point m{.5*(a.r+b.r),.5*(a.u+b.u),split.mid};
+                // side is positive for clockwise triangles in (r,u).
+                const bool left=side(m,c,r,u)>=0;
+                if(left) b=m; else a=m;
+                link=left?split.left:split.right;
+            }
+        }
+
         bool intersect(int wedge,double r,double u,float scale,float& height,Vec& normal) const
         {
             const bool join=wedge==Wedges;
@@ -115,11 +146,12 @@ struct Surface
                 if(side(f.a,f.b,r,u)>=0) lo=mid;
                 else hi=mid;
             }
-            const auto f=front(lo);
+            auto f=front(lo);
             const int l=steps[lo]>>1,h=lo-start-l;
             const bool left=steps[lo]&1;
-            const Point c=join?(left?rim(l+1):point(h+1,0,scale)):
+            Point c=join?(left?rim(l+1):point(h+1,0,scale)):
                                (left?point(wedge,l+1,scale):point(wedge+1,h+1,scale));
+            if(!join) descend(lo,r,u,f.a,f.b,c);
             const double wa=side(f.b,c,r,u),wb=side(c,f.a,r,u),wc=side(f.a,f.b,r,u);
             if(std::min({wa,wb,wc}) < -1.e-8*scale*scale) return false;
             const Vertex& a=points[f.a.id];
