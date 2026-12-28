@@ -1,0 +1,47 @@
+# River Valley 0.3.1
+
+Double-click **Open Meadow.command** on a Mac with Unreal Engine 5.8 installed, or open **Meadow.uproject** and press **Play**. The first launch may pause while materials compile. The standalone **Meadow.app** also opens on this riverbank.
+
+Start with **U** for a 43-second trip through eight habitats or **L** for a tour that stays in the same valley. Both loop. Press the same key again to stop and explore the current view. **C** opens the control panel. **M** switches to the original rolling meadow and back.
+
+To see the grass blend into the snowy riverbank, start at seed **1337**, press **3**, then press **T** twice from summer. Walk down with **Q** and back up with **E**. The same ridge appears about 39 seconds into the **U** tour. **B** stops gusts if you want to isolate the change in detail.
+
+## Explore
+
+| Key | Action |
+| --- | --- |
+| W A S D | Move over the generated surface |
+| Mouse or arrows | Look around |
+| Left Shift | Run |
+| E / Q | Raise or lower the camera |
+| 1 / 2 / 3 | Visit the riverbank, confluence or ridge |
+| 4 / 5 / 6 / 7 / 8 | Find an oak, willow, fir, hazel or standing dead tree |
+| 9 / 0 | Look down on the watershed or visit the lower reach |
+| H | Toggle the overhead view |
+| R | Return to the bank |
+| F | Show local elevation, moisture, water and shade, or the selected plant's data |
+| [ / ] | Browse plants that are present and visible in the current season |
+| J | Visit a different growth state of the selected tree family. Starts with oak when no tree is selected |
+| T | Cycle spring, summer, autumn and winter without moving any roots |
+| K | Cycle daylight, early morning, golden hour, mist and the seed’s own lighting |
+| Y | Generate the next habitat and show its seed |
+| N / P | Next or previous signed seed |
+| G | Type a seed using the number row and optional leading minus. Enter generates the valley. G cancels |
+| B / X / V | Toggle wind, grass contact or grass shadows |
+
+## Revisit a place
+
+Type the seed with **G** and **Enter**. For the seeded lighting, press **K** until **Seeded** appears. For a plant missing from a particular habitat, the shortcut visits another available plant. A new seed regenerates the world and may briefly pause movement. **U** changes the active seed, season and lighting.
+
+| Seed | Habitat | Try |
+| ---: | --- | --- |
+| 1337 | Floodplain | 0 for an island with a second channel. 5 for a willow |
+| 9000 | Alpine meadow | 1 for lupines beneath the snowline |
+| 1 | Boreal forest | 0 for a quiet pool |
+| 17 | Hardwood forest | T from summer to autumn, then 3 |
+| 0 | River gorge | 0 for the stepped rapids |
+| 5 | Chalk downs | 3 for the rolling hills |
+| 2 | Fire regrowth | 3 for the canopy gaps, then 8 for a snag |
+| 12 | Lowland fen | 1 for reeds, willows and mist |
+
+The camera walks over water and can pass through trees. This sample uses mesh heights instead of a physical character controller. In the rolling meadow use **H**, hold **W**, then let go to see the grass recover. Press **Command–Q** to quit the Mac game or **Escape** to stop editor Play.

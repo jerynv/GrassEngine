@@ -1,0 +1,78 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/HUD.h"
+#include "GameFramework/Pawn.h"
+#include "ValleyWalk.generated.h"
+
+class ARiverValley;
+class UCameraComponent;
+class FValleyCapture;
+
+UCLASS(NotPlaceable,NotBlueprintable)
+class AValleyHUD final : public AHUD
+{
+    GENERATED_BODY()
+public:
+    virtual void DrawHUD() override;
+};
+
+UCLASS(NotBlueprintable)
+class ARiverValleyGameMode final : public AGameModeBase
+{
+    GENERATED_BODY()
+public:
+    ARiverValleyGameMode();
+    virtual void InitGame(const FString& Map,const FString& Options,FString& Error) override;
+};
+
+UCLASS(NotPlaceable,NotBlueprintable)
+class AValleyWalker final : public APawn
+{
+    GENERATED_BODY()
+public:
+    AValleyWalker();
+    virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+
+private:
+    friend class AValleyHUD;
+    friend class FValleyCapture;
+    UPROPERTY()
+    TObjectPtr<UCameraComponent> Eye;
+    TWeakObjectPtr<ARiverValley> Field;
+    FVector2D XY=FVector2D::ZeroVector;
+    float Heading=80,Tilt=-6,Elevation=1.7f,Lens=70;
+    int32 View=1, Focus=-1;
+    bool bControls=false,bGuide=false,bMap=false,bWind=true,bFoot=true,bShadow=true,bTyping=false;
+    FString Typed,Toast;
+    float Timer=7;
+    void Move();
+    void Place(int32 Number,float Motion=0);
+    static constexpr int TourLength=7;
+    static constexpr int JourneyLength=12;
+    bool bJourney=false;
+    float TourTime=-1;
+    int32 LightMode=0;
+    int32 AppliedLight=0;
+    int32 LitSeed=0;
+    void LightValley();
+    FString LightName() const;
+    void TourView(int32 Cut,float Motion,bool Journey=false);
+    void Choose(int32 Key);
+    bool Survey(int32 Family,int32 Stage=-1);
+    void Browse(int32 Direction);
+    void AdvanceStage();
+    bool VisibleSpecies(int32 Family) const;
+    void Notify(const FString& Text);
+    void ReadInput(APlayerController& PC,float Dt);
+    FString SpecimenInfo() const;
+    FString GuideLabel() const;
+
+#if !UE_BUILD_SHIPPING
+    TSharedPtr<FValleyCapture> Capture;
+    void StartCapture();
+    void Record(APlayerController& PC,float Dt);
+#endif
+};

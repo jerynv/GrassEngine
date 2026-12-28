@@ -1,0 +1,464 @@
+#include "RiverValley.h"
+#include "ValleyModel.h"
+#include "ValleyCover.h"
+#include "UnrealEngine.h"
+#include "Async/ParallelFor.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/PackageName.h"
+#include "ProceduralMeshComponent.h"
+#include "TimerManager.h"
+#include "UObject/ConstructorHelpers.h"
+
+namespace RiverTools
+{
+template<class T>
+T* Asset(const FString& Name)
+{
+    const FString Path=TEXT("/GrassEngine/Valley/")+Name;
+    return FPackageName::DoesPackageExist(Path) ? ConstructorHelpers::FObjectFinder<T>(*Path).Object : nullptr;
+}
+
+constexpr int Tiles=6;
+enum ELayer { Silt, Current, Wood, Spray, Rock, Herb, Layers };
+using FStand=UHierarchicalInstancedStaticMeshComponent;
+
+void Tri(FProcMeshSection& Target,int A,int B,int C)
+{
+    Target.ProcIndexBuffer.Add(uint32(A));
+    Target.ProcIndexBuffer.Add(uint32(B));
+    Target.ProcIndexBuffer.Add(uint32(C));
+}
+
+struct FGroup
+{
+    TArray<FTransform> Transforms;
+    TArray<float> Data;
+
+    void Add(const Valley::Individual& P,const Valley::World& Basin,const UStaticMesh& Mesh)
+    {
+        FVector Root(P.root.x*100,P.root.y*100,P.root.z*100);
+        FQuat Rotation(FVector::UpVector,P.yaw);
+        if (P.stage==Valley::Fallen)
+        {
+            const float X=FMath::Cos(P.yaw),Y=FMath::Sin(P.yaw);
+            // Match the fallen trunk to its own length. Fit the slope with
+            // three support samples, then lift the bole to the highest contact.
+            const float Length=FMath::Max(.45f,float(Mesh.GetBoundingBox().Max.Z)*.01f*P.scale.z);
+            const auto Ground=[&](float T){return Basin.site(P.root.x+X*Length*T,P.root.y+Y*Length*T).land;};
+            const float Middle=Ground(.5f),End=Ground(1.f);
+            const float Slope=(End-P.root.z)/Length;
+            Rotation=FQuat::FindBetweenNormals(FVector::UpVector,FVector(X,Y,Slope).GetSafeNormal());
+            const float Rise=FMath::Clamp(Middle-.5f*(P.root.z+End),0.f,.24f);
+            Root.Z+=100*Rise+14*P.scale.x;
+        }
+        else if (P.family<Valley::Daisy) Root.Z-=6.f*P.scale.x;
+        Transforms.Emplace(Rotation,Root,FVector(P.scale.x,P.scale.y,P.scale.z));
+        Data.Add(P.variation);
+        // The vitality lane is unused on dead wood. Negative values carry
+        // burn severity, keeping the instance stride at four floats.
+        Data.Add(P.stage==Valley::Fallen || P.stage==Valley::Snag ?
+                 -Basin.river.burn(P.root.x,P.root.y,Basin.site(P.root.x,P.root.y).bank):P.health);
+        Data.Add(float(P.stage));
+        Data.Add(P.wetness);
+    }
+
+    void Install(FStand* Batch,UStaticMesh* Mesh,float Cull,float Detail,bool Shadows,bool GroundCover) const
+    {
+        const bool AutoBuild=Batch->bAutoRebuildTreeOnInstanceChanges;
+        Batch->bAutoRebuildTreeOnInstanceChanges=false;
+        Batch->ClearInstances();
+        Batch->SetStaticMesh(Mesh);
+        Batch->SetCastShadow(Shadows);
+        Batch->SetLODDistanceScale(Detail);
+        Batch->SetNumCustomDataFloats(4);
+        Batch->SetCullDistances(FMath::RoundToInt((GroundCover?.68f:.87f)*Cull),FMath::RoundToInt(Cull));
+        // Reeds can outlive the tree wind cutoff. Their material contracts
+        // toward the root right up to the per-instance visibility limit.
+        Batch->SetWorldPositionOffsetDisableDistance(GroundCover?0:7600);
+        if (Mesh && !Transforms.IsEmpty())
+        {
+            Batch->AddInstances(Transforms,false,false,false);
+            if(!Batch->IsAsyncBuilding())
+                static_cast<UInstancedStaticMeshComponent*>(Batch)->SetCustomData(0,Transforms.Num()-1,Data,false);
+            else for(int32 I=0;I<Transforms.Num();++I)
+                Batch->SetCustomData(I,MakeArrayView(Data.GetData()+4*I,4),false);
+        }
+        Batch->bAutoRebuildTreeOnInstanceChanges=AutoBuild;
+        Batch->BuildTreeIfOutdated(true,true);
+        Batch->MarkRenderStateDirty();
+    }
+};
+}
+
+ARiverValley::ARiverValley()
+{
+    // Only inputs belong in the level. Serializing full procedural sections
+    // would add hundreds of MB of derived data per actor to every map save.
+    static const EObjectFlags Derived=RF_Transient|RF_TextExportTransient;
+    Grass->SetFlags(Derived);
+    SeedHeads->SetFlags(Derived);
+    Extent=FVector2D(17250,17250);
+    EdgeFade=1240;
+    CenterBias=.366f;
+    ClumpCount=344000;
+    CullDistance=7150;
+    bCastGrassShadows=true;
+    Radius=71;
+    FloweringFraction=.19f;
+    DetailDistanceScale=.61f;
+    Soil=RiverTools::Asset<UMaterialInterface>(TEXT("M_Floodplain"));
+    Water=RiverTools::Asset<UMaterialInterface>(TEXT("M_River"));
+    Branches=RiverTools::Asset<UMaterialInterface>(TEXT("M_Bark"));
+    Leaves=RiverTools::Asset<UMaterialInterface>(TEXT("M_Crown"));
+    Granite=RiverTools::Asset<UMaterialInterface>(TEXT("M_Granite"));
+    Material=RiverTools::Asset<UMaterialInterface>(TEXT("M_Sedge"));
+    Wildflowers=RiverTools::Asset<UMaterialInterface>(TEXT("M_Herb"));
+    auto Configure=[this](UProceduralMeshComponent* Body)
+    {
+        Body->SetFlags(Derived);
+        Body->SetupAttachment(RootComponent);
+        Body->SetCanEverAffectNavigation(false);
+        Body->SetGenerateOverlapEvents(false);
+        Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Body->SetCastShadow(false);
+        Body->bUseAsyncCooking=true;
+    };
+    Channels=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("River"));
+    Configure(Channels);
+    for(int K=0;K<RiverTools::Tiles*RiverTools::Tiles;++K)
+    {
+        auto* Land=CreateDefaultSubobject<UProceduralMeshComponent>(FName(*FString::Printf(TEXT("Land_%02d"),K)));
+        Configure(Land);
+        Land->SetCollisionObjectType(ECC_WorldStatic);
+        Land->SetCollisionResponseToAllChannels(ECR_Block);
+        Land->bUseComplexAsSimpleCollision=true;
+        TerrainTiles.Add(Land);
+    }
+    for(int Slot=0;Slot<Valley::MeshSlots;++Slot)
+    {
+        const FString Name=FString::Printf(TEXT("Specimen_%02d"),Slot);
+        Library.Add(RiverTools::Asset<UStaticMesh>(TEXT("SM_")+Name));
+        auto* Component=CreateDefaultSubobject<RiverTools::FStand>(FName(*Name));
+        Component->SetFlags(Derived);
+        Component->SetupAttachment(RootComponent);
+        Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Component->SetCanEverAffectNavigation(false);
+        Component->SetGenerateOverlapEvents(false);
+        Component->SetAffectDistanceFieldLighting(false);
+        Component->SetReceivesDecals(false);
+        Groves.Add(Component);
+    }
+}
+
+void ARiverValley::PostRegisterAllComponents()
+{
+    Super::PostRegisterAllComponents();
+#if WITH_EDITOR
+    // The example map stores the seed and asset references only. Populate it on
+    // editor load without regenerating each time the actor is dragged or saved.
+    if (!Basin && !IsRunningCommandlet() && GetWorld() && GetWorld()->WorldType==EWorldType::Editor)
+        GetWorld()->GetTimerManager().SetTimerForNextTick(this,&ARiverValley::EnsureBuilt);
+#endif
+}
+
+void ARiverValley::EnsureBuilt()
+{
+    if (!Basin || Seed!=BuiltSeed) Rebuild();
+}
+
+void ARiverValley::BeginPlay()
+{
+    EnsureBuilt();
+    Super::BeginPlay();
+    SetSeason(Season);
+}
+
+void ARiverValley::Generate(int32 NewSeed)
+{
+    Seed=NewSeed;
+    Rebuild();
+}
+
+void ARiverValley::Rebuild()
+{
+    if (!GetWorld()) return;
+    if (!Grass || !SeedHeads || !Channels || TerrainTiles.Num()!=RiverTools::Tiles*RiverTools::Tiles ||
+        TerrainTiles.Contains(nullptr) || Groves.Contains(nullptr) ||
+        !Material || !ClumpMesh || !Soil || !Water || !Leaves || !Branches || !Granite || !Wildflowers ||
+        Library.Num()!=Valley::MeshSlots || Library.Contains(nullptr) || Groves.Num()!=Valley::MeshSlots)
+    {
+        UE_LOG(LogTemp,Error,TEXT("The river valley needs the complete GrassEngine Meadow and Valley asset library."));
+        return;
+    }
+    // All valley roots use the generated mesh and its exact triangle normals.
+    Surface=EGrassSurface::Plane;
+    const double Start=FPlatformTime::Seconds();
+    if (!Basin) Basin=MakeShared<Valley::World>();
+    Basin->prepare(uint32(Seed));
+    ParallelFor(Basin->n,[this](int Row){ Basin->sampleRow(Row); });
+    Basin->weather();
+    ParallelFor(Basin->n,[this](int Row){ Basin->normalRow(Row); });
+    Basin->succession();
+    Basin->understory();
+    BuiltSeed=Seed;
+    const double Layout=FPlatformTime::Seconds();
+    Super::Rebuild();
+    BuildSurfaces();
+    BuildGroves();
+    BindPalette();
+    SetSeason(Season);
+    SetWind(WindDirection,Strength,Speed);
+    UE_LOG(LogTemp,Display,TEXT("Valley seed %d | %d trees (%d deadwood), %d shrubs, %d herbs, %d stones, %d grass patches | layout %.2f ms, total submit %.2f ms"),
+        Seed,Trees,Deadwood,Shrubs,Herbs,Rocks,GetPatchCount(),1000*(Layout-Start),1000*(FPlatformTime::Seconds()-Start));
+}
+
+int32 ARiverValley::NextHabitatSeed() const
+{
+    const auto Next=Valley::Region((Valley::Course::regionFor(uint32(Seed))+1)%Valley::RegionCount);
+    int32 Key=Seed;
+    do { Key=Key==MAX_int32?MIN_int32:Key+1; } while(Valley::Course::regionFor(uint32(Key))!=Next);
+    return Key;
+}
+
+FString ARiverValley::RegionName() const
+{
+    const TCHAR* Names[]={TEXT("Alpine meadow"),TEXT("Boreal forest"),TEXT("Hardwood forest"),TEXT("Floodplain"),TEXT("River gorge"),
+                          TEXT("Chalk downs"),TEXT("Fire regrowth"),TEXT("Lowland fen")};
+    static_assert(UE_ARRAY_COUNT(Names)==Valley::RegionCount);
+    return Basin ? Names[Basin->river.region] : FString();
+}
+
+FString ARiverValley::ReachName() const
+{
+    const TCHAR* Names[]={TEXT("River island"),TEXT("Deep pool"),TEXT("Rapids"),TEXT("Point bar")};
+    static_assert(UE_ARRAY_COUNT(Names)==Valley::FormCount);
+    return Basin ? Names[Basin->river.form] : FString();
+}
+
+bool ARiverValley::SampleCurrent(FVector2D LocalXY,FVector2D& Flow,float& Depth) const
+{
+    Flow=FVector2D::ZeroVector;
+    Depth=0;
+    if(!Basin || LocalXY.ContainsNaN() || LocalXY.GetAbsMax()>Basin->axis.back()*100.f) return false;
+    const auto S=Basin->site(LocalXY.X*.01,LocalXY.Y*.01);
+    if(S.land>=S.water) return false;
+    Depth=100.f*(S.water-S.land);
+    Flow=FVector2D(S.flowX,S.flowY)*(100.f*.31f*1.93f*Basin->river.climate.grade);
+    return true;
+}
+
+bool ARiverValley::ReadPlant(int32 Index,FValleyPlant& Info) const
+{
+    Info=FValleyPlant();
+    if(!Basin || Index<0 || Index>=PlantCount()) return false;
+    // Stones are generated between the woody census and the smaller understory.
+    if(Index>=Trees+Shrubs) Index+=Rocks;
+    const auto& P=Basin->plants[Index];
+    const TCHAR* Names[]={TEXT("Oak"),TEXT("Birch"),TEXT("Fir"),TEXT("Willow"),TEXT("Hazel"),TEXT("Juniper"),
+        TEXT("Pine"),TEXT("Maple"),TEXT("Larch"),TEXT("Rowan"),TEXT("Dogwood"),TEXT("Elder"),TEXT("Daisy"),TEXT("Poppy"),
+        TEXT("Lupine"),TEXT("Buttercup"),TEXT("Yarrow"),TEXT("Fireweed"),TEXT("Bellflower"),TEXT("Bulrush"),TEXT("Fern"),TEXT("Heather")};
+    const TCHAR* States[]={TEXT("Sapling"),TEXT("Mature"),TEXT("Veteran"),TEXT("Snag"),TEXT("Fallen"),TEXT("Mineral"),TEXT("Herb")};
+    static_assert(UE_ARRAY_COUNT(Names)==Valley::Stone && UE_ARRAY_COUNT(States)==Valley::StageCount);
+    Info.Family=Names[P.family];
+    Info.Stage=States[P.stage];
+    Info.RootLocalCm=FVector(100*P.root.x,100*P.root.y,100*P.root.z);
+    Info.Vitality=P.health;
+    Info.RootMoisture=P.wetness;
+    Info.Population=Basin->count[P.family];
+    return true;
+}
+
+bool ARiverValley::SampleSurface(FVector2D LocalXY,float& LandZ,float& WaterZ,float& Moisture,float& Shade) const
+{
+    LandZ=WaterZ=Moisture=Shade=0;
+    if (!Basin || LocalXY.ContainsNaN() || LocalXY.GetAbsMax()>Basin->axis.back()*100.f) return false;
+    const auto S=Basin->site(LocalXY.X*.01,LocalXY.Y*.01);
+    LandZ=S.land*100; WaterZ=FMath::Max(LandZ,S.water*100);
+    Moisture=S.wet; Shade=S.shade;
+    return true;
+}
+
+bool ARiverValley::Plant(int32 Index,FVector& Position,FVector& Normal,float& Height,float& Dry) const
+{
+    Valley::Site S;
+    float Size;
+    if(!Basin || !Basin->meadow(Position.X*.01,Position.Y*.01,uint32(Index),S,Size,Dry)) return false;
+    if(S.normal.z<FMath::Cos(FMath::DegreesToRadians(MaxSlopeDegrees))) return false;
+    Position.Z=S.land*100;
+    Normal=FVector(S.normal.x,S.normal.y,S.normal.z);
+    Height*=Size;
+    return true;
+}
+
+void ARiverValley::BuildSurfaces()
+{
+    // Read the logical instance array once, before submitting the terrain.
+    // We need only the origin and two positive axis lengths. Avoid extracting
+    // rotations for hundreds of thousands of patches on the game thread.
+    Valley::MeadowCover Carpet(*Basin);
+    for (const auto* Group:{Grass.Get(),SeedHeads.Get()})
+    {
+        for(const auto& Instance:Group->PerInstanceSMData)
+        {
+            const FMatrix& M=Instance.Transform;
+            const FVector P=M.GetOrigin();
+            Carpet.add(P.X*.01,P.Y*.01,M.GetScaledAxis(EAxis::X).Size(),M.GetScaledAxis(EAxis::Z).Size());
+        }
+    }
+    // Emit a water triangle only where the matching land triangle intersects
+    // the water table. Shared indices at the two mouths avoid double surfaces.
+    const int N=Basin->n;
+    FProcMeshSection River;
+    TArray<int32> WaterIndices;
+    WaterIndices.Init(INDEX_NONE,N*N);
+    River.ProcVertexBuffer.Reserve(N*N/17);
+    River.ProcIndexBuffer.Reserve(N*N/3);
+    auto Wet=[&](int Id)
+    {
+        if (WaterIndices[Id]!=INDEX_NONE) return WaterIndices[Id];
+        const auto& C=Basin->terrain[Id];
+        FProcMeshVertex V;
+        V.UV0=FVector2D(Basin->axis[Id%N],Basin->axis[Id/N]);
+        V.Position=FVector(100*V.UV0.X,100*V.UV0.Y,100*C.water);
+        V.Normal=FVector::UpVector;
+        V.Tangent=FProcMeshTangent();
+        V.UV1=FVector2D(C.water-C.land,C.bank);
+        V.UV2=FVector2D(C.flowX,C.flowY);
+        V.UV3=FVector2D(C.shade,C.cover);
+        River.SectionLocalBox+=V.Position;
+        WaterIndices[Id]=River.ProcVertexBuffer.Add(V);
+        return WaterIndices[Id];
+    };
+    auto WaterTriangle=[&](int A,int B,int C)
+    {
+        if(Basin->terrain[A].bank<0 || Basin->terrain[B].bank<0 || Basin->terrain[C].bank<0)
+            RiverTools::Tri(River,Wet(A),Wet(B),Wet(C));
+    };
+    // Separate bounds let the renderer reject unseen hills. Only vertices on
+    // shared edges are duplicated, with identical normals and material fields.
+    const int Mid=Basin->mid;
+    const int Border[]={0,Mid-196,Mid-81,Mid,Mid+81,Mid+196,N-1};
+    static_assert(UE_ARRAY_COUNT(Border)==RiverTools::Tiles+1);
+    FProcMeshSection Land;
+    for(int Row=0;Row<RiverTools::Tiles;++Row) for(int Col=0;Col<RiverTools::Tiles;++Col)
+    {
+        const int DX=Border[Col+1]-Border[Col]+1,DY=Border[Row+1]-Border[Row]+1;
+        Land.SectionLocalBox=FBox(ForceInit);
+        Land.bEnableCollision=bTerrainCollision;
+        Land.ProcVertexBuffer.SetNum(DX*DY,EAllowShrinking::No);
+        Land.ProcIndexBuffer.Reset(6*(DX-1)*(DY-1));
+        for(int Y=0;Y<DY;++Y) for(int X=0;X<DX;++X)
+        {
+            const int I=X+Border[Col],J=Y+Border[Row],K=J*N+I,Local=Y*DX+X;
+            const auto& C=Basin->terrain[K];
+            FProcMeshVertex& V=Land.ProcVertexBuffer[Local];
+            V.UV0=FVector2D(Basin->axis[I],Basin->axis[J]);
+            V.Position=FVector(100*V.UV0.X,100*V.UV0.Y,100*C.land);
+            V.Normal=FVector(C.normal.x,C.normal.y,C.normal.z);
+            V.Tangent=FProcMeshTangent(FVector(C.normal.z,0,-C.normal.x).GetSafeNormal(),false);
+            V.UV1=FVector2D(C.bank,C.wet);
+            V.UV2=FVector2D(C.normal.z,C.land);
+            V.UV3=FVector2D(C.shade,C.cover);
+            const float Burn=Basin->river.burn(Basin->axis[I],Basin->axis[J],C.bank);
+            V.Color=FColor(uint8(C.canopy*255.f+.5f),uint8(Burn*255.f+.5f),Basin->river.region==Valley::Downs?255:0,Carpet.sample(I,J));
+            Land.SectionLocalBox+=V.Position;
+            if(X>0 && Y>0)
+            {
+                RiverTools::Tri(Land,Local-DX-1,Local-1,Local);
+                RiverTools::Tri(Land,Local-DX-1,Local,Local-DX);
+                WaterTriangle(K-N-1,K-1,K);
+                WaterTriangle(K-N-1,K,K-N);
+            }
+        }
+        auto* Tile=TerrainTiles[Row*RiverTools::Tiles+Col].Get();
+        Tile->SetCollisionEnabled(bTerrainCollision?ECollisionEnabled::QueryAndPhysics:ECollisionEnabled::NoCollision);
+        Tile->SetProcMeshSection(0,Land);
+    }
+    Channels->SetProcMeshSection(0,River);
+}
+
+void ARiverValley::BuildGroves()
+{
+    TArray<RiverTools::FGroup> Groups;
+    Groups.SetNum(Valley::MeshSlots);
+    for(const auto& Specimen:Basin->plants) Groups[Specimen.slot].Add(Specimen,*Basin,*Library[Specimen.slot]);
+    Trees=Shrubs=0;
+    for(int I=0;I<Valley::Daisy;++I)
+    {
+        if(Valley::shrub(Valley::Family(I))) Shrubs+=Basin->count[I];
+        else Trees+=Basin->count[I];
+    }
+    Herbs=Basin->ages[Valley::Herb];
+    Rocks=Basin->count[Valley::Stone];
+    Deadwood=Basin->ages[Valley::Snag]+Basin->ages[Valley::Fallen];
+    for(int Slot=0;Slot<Groups.Num();++Slot)
+    {
+        const auto Family=Valley::familyOf(Slot);
+        const bool Small=Valley::herb(Family);
+        const float Range=Small?(Family==Valley::Bulrush?7750.f:4650.f):
+            Family==Valley::Stone?13200.f:Valley::shrub(Family)?14400.f:TreeCullDistance;
+        const bool Shadow=bTreeShadows && (!Small || Family==Valley::Bulrush);
+        Groups[Slot].Install(Groves[Slot],Library[Slot],Range,TreeDetailScale,Shadow,Small);
+    }
+}
+
+void ARiverValley::BindPalette()
+{
+    Palette.Reset();
+    for(auto* Parent:{Soil.Get(),Water.Get(),Branches.Get(),Leaves.Get(),Granite.Get(),Wildflowers.Get()})
+        Palette.Add(UMaterialInstanceDynamic::Create(Parent,this));
+    const float End=FMath::Clamp(CullDistance,100.f,1000000.f)*.01f*GetCachedScalabilityCVars().ViewDistanceScale;
+    Palette[RiverTools::Silt]->SetScalarParameterValue(TEXT("GrassEndMetres"),End);
+    for(auto& Tile:TerrainTiles) Tile->SetMaterial(0,Palette[RiverTools::Silt]);
+    Channels->SetMaterial(0,Palette[RiverTools::Current]);
+    for(int Slot=0;Slot<Groves.Num();++Slot)
+    {
+        Groves[Slot]->SetMaterial(0,Palette[Slot>=Valley::HerbSlot?RiverTools::Herb:Slot>=Valley::StoneSlot?RiverTools::Rock:RiverTools::Wood]);
+        if(Slot<Valley::DeadSlot) Groves[Slot]->SetMaterial(1,Palette[RiverTools::Spray]);
+    }
+}
+
+void ARiverValley::SetSeason(EValleySeason NewSeason)
+{
+    Season=NewSeason;
+    for(auto& Layer:Palette) if(Layer) Layer->SetScalarParameterValue(TEXT("Season"),float(Season));
+    if(Basin && Palette.Num()==RiverTools::Layers)
+    {
+        // Optical depth varies by watershed. These are art-directed attenuation
+        // coefficients in inverse centimetres, not chemistry measurements.
+        const FLinearColor Absorption[]={
+            {.015f,.0060f,.0057f},{.014f,.0081f,.0099f},{.0126f,.0094f,.0109f},
+            {.0148f,.0087f,.0095f},{.0165f,.0066f,.0065f},
+            {.013f,.0072f,.0069f},{.013f,.0083f,.0084f},{.0121f,.0119f,.019f}};
+        const FLinearColor Scatter[]={
+            {.0015f,.0036f,.0039f},{.0015f,.0028f,.0023f},{.0026f,.0031f,.0021f},
+            {.0018f,.0033f,.0031f},{.0014f,.0024f,.0029f},
+            {.002f,.0044f,.0037f},{.0024f,.0031f,.0031f},{.0031f,.0032f,.0022f}};
+        static_assert(UE_ARRAY_COUNT(Absorption)==Valley::RegionCount && UE_ARRAY_COUNT(Scatter)==Valley::RegionCount);
+        const int Zone=Basin->river.region;
+        Palette[RiverTools::Current]->SetVectorParameterValue(TEXT("Scattering"),Scatter[Zone]);
+        Palette[RiverTools::Current]->SetVectorParameterValue(TEXT("Absorption"),Absorption[Zone]);
+        Palette[RiverTools::Current]->SetScalarParameterValue(TEXT("Speed"),Basin->river.climate.grade);
+        Palette[RiverTools::Silt]->SetScalarParameterValue(TEXT("SnowLine"),Zone==Valley::Alpine?116.f:174.f);
+    }
+    for(int Slot=Valley::HerbSlot;Slot<Groves.Num();++Slot)
+    {
+        const auto F=Valley::familyOf(Slot);
+        const bool Dormant=(Season==EValleySeason::Winter && F!=Valley::Bulrush && F!=Valley::Heather)
+            || (Season==EValleySeason::Autumn && (F==Valley::Buttercup || F==Valley::Poppy))
+            || (Season==EValleySeason::Spring && (F==Valley::Heather || F==Valley::Fireweed));
+        Groves[Slot]->SetVisibility(!Dormant);
+    }
+    if(!LiveMaterial && Basin) Super::SetWind(WindDirection,Strength,Speed);
+    if(LiveMaterial) LiveMaterial->SetScalarParameterValue(TEXT("Season"),float(Season));
+}
+
+void ARiverValley::SetWind(FVector2D Direction,float Amplitude,float Rate)
+{
+    Super::SetWind(Direction,Amplitude,Rate);
+    for(auto& Layer:Palette) if(Layer)
+        Layer->SetVectorParameterValue(TEXT("Breeze"),FLinearColor(WindDirection.X,WindDirection.Y,Strength,Speed));
+}

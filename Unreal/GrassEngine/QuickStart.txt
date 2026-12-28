@@ -1,0 +1,32 @@
+Grass Engine for Unreal 5.8
+
+Extract the GrassEngine folder to YourProject/Plugins. Enable Grass Engine
+in Edit → Plugins, restart the editor and place a Grass Field actor on a
+ground surface. The two meshes and foliage material ship with the plugin.
+
+For a 40 m square, keep Extent at 2000 on both axes and Clump Count at
+12000. The default plane is ready when placed. Click Rebuild after editing
+scatter, appearance, terrain or distance settings. Save the populated level.
+
+On a landscape, choose Trace World Static. Make sure the ground has simple
+collision, then set Trace Half Height to reach it. Max Slope Degrees keeps
+steep areas bare. A linear red mask up to 2048 by 2048 can exclude paths.
+Black removes patches. White keeps them. Rebuild after terrain or mask edits.
+
+Call Track Actor in Blueprints with your pawn or a foot marker to bend the
+grass. Radius is in centimetres. Recovery Half Life is in seconds. For a
+manual pressure point use Set Bend At. Zero radius clears it. Set Wind
+takes a world XY direction, amplitude and rate. Zero amplitude stops wind.
+
+Keep Detail Distance Scale at 0.64 as a starting point. Enabling grass
+shadows costs GPU time. Try a short shadow range before reducing detail.
+The two components do not collide with players or affect navigation.
+
+The optional Meadow example project has its own map and walking controls.
+C shows the controls, H switches to an overhead view, B toggles wind, X
+toggles contact and V toggles grass shadows.
+
+The Extras/Materials folder in the Mac release contains the shader source
+used in the baked materials. To change an expression, edit its corresponding
+Custom node in a copy of the material and use the copy on Grass Field.
+Changing a reference HLSL file alone will not update an existing asset.

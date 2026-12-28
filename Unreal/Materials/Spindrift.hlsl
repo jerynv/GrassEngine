@@ -1,0 +1,12 @@
+float2 p=RiverUV;
+float t=Seconds*.37;
+float a=frac(t),b=frac(t+.5);
+float4 m0=Texture2DSample(Grain,GrainSampler,(p-FlowXY*(a-.5)*1.27)*float2(.24,.103));
+float4 m1=Texture2DSample(Grain,GrainSampler,(p-FlowXY*(b-.5)*1.27)*float2(.24,.103));
+float4 m=lerp(m0,m1,abs(2*a-1));
+float foamLine=saturate(1-abs(.079+.118*(m.b-.5)-Depth.x)*12);
+float wake=smoothstep(.07,.79,Shade.y)*saturate(1.2-Depth.x);
+float mask=smoothstep(.52,.78,m.b*.67+.36*m.a+.21*m.r);
+float rapid=smoothstep(1.55,2.67,length(FlowXY))*saturate(1.24-Depth.x);
+float froth=rapid*(.072+.53*smoothstep(.49,.76,m.b+.19*m.a));
+return saturate(.022+froth+(.48*foamLine+.62*wake)*mask+.088*smoothstep(.861,.958,m.b+.091*m.a));

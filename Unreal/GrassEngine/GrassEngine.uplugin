@@ -1,0 +1,14 @@
+{
+  "FileVersion": 3,
+  "Version": 4,
+  "VersionName": "0.3.1",
+  "FriendlyName": "Grass Engine",
+  "Description": "Seeded river valleys, seasonal woodlands, shrubs and responsive wind-swept grass.",
+  "Category": "Rendering",
+  "CanContainContent": true,
+  "Plugins": [{ "Name": "ProceduralMeshComponent", "Enabled": true }],
+  "Modules": [
+    { "Name": "GrassEngine", "Type": "Runtime", "LoadingPhase": "Default" },
+    { "Name": "GrassEngineEditor", "Type": "Editor", "LoadingPhase": "Default" }
+  ]
+}

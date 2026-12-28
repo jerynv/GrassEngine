@@ -1,0 +1,19 @@
+.DS_Store
+**/Binaries/
+**/Intermediate/
+**/Saved/
+**/DerivedDataCache/
+**/Content/Developers/
+**/Content/Collections/
+__pycache__/
+# The original 0.1 demo remains available locally as a reference.
+Unreal/Demo/
+Unreal/Packaged/
+Unreal/Scripts/setup_demo.py
+Unreal/Scripts/show_demo.py
+docs/evidence/*.log
+Dist/
+/Unity/Tests~/bin/
+/Unity/Tests~/obj/
+/Unity/Library/
+/Unity/Temp/

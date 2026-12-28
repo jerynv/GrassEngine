@@ -1,0 +1,14 @@
+float2 p=Pos.xy*.01+.01*Pos.z*float2(.42,.66);
+float4 b=Texture2DSample(Grain,GrainSampler,p*.134);
+float4 sand=Texture2DSample(Grain,GrainSampler,p*.79);
+float vein=abs(frac(Pos.z*.058+.51*b.b+.116*sand.b)-.5);
+float3 dark=float3(.039,.036,.035);
+float3 pale=float3(.239,.239,.232);
+float3 c=lerp(dark,pale,saturate(.39*b.b+.38*sand.a+.62*Life.x-.18));
+c*=.81+.28*b.a+.53*(sand.a-.5)+.13*sand.r;
+c=lerp(c,float3(.247,.226,.201),.35*(1-smoothstep(.012,.072,vein)));
+float moss=smoothstep(.53,.78,b.b+.18*sand.a)*smoothstep(.14,.62,UpZ);
+c=lerp(c,float3(.074,.094,.027),moss*.71);
+float winter=saturate(Year-2);
+c=lerp(c,float3(.69,.74,.81),winter*smoothstep(.36,.77,UpZ+.15*b.b));
+return c*(.46+.57*Leaf.y);

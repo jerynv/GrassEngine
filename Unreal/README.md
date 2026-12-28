@@ -1,0 +1,153 @@
+# Grass Engine for Unreal 5.8
+
+## Start on the riverbank
+
+On macOS, [build the plugin](#build-and-reproduce) once, then double-click [Play Meadow](../Play%20Meadow.command). You can also open [Meadow.uproject](Meadow/Meadow.uproject) and press **Play**.
+
+Press **U** for a tour of eight habitats, **L** for a year in one valley or **C** for controls. [All controls and seeds](Meadow/PLAY.md) · [Winter ridge](../Play%20Winter%20Ridge.command)
+
+![Seed 1337 on a summer riverbank](../docs/valley/bank.png)
+
+## Generate a landscape in a project
+
+1. Copy [GrassEngine](GrassEngine) to `Plugins/GrassEngine` in your project and rebuild. Enable **Grass Engine** under **Edit → Plugins** and restart. The plugin enables Unreal’s **Procedural Mesh Component** dependency.
+2. In a level with a sky, a directional light and a skylight, place **River Valley** at unit scale. This actor generates both the terrain and its vegetation. For an existing Landscape, use **Grass Field** below.
+3. Set **Seed**, **Season**, **Terrain Collision**, **Clump Count**, **Tree Cull Distance** and **Tree Detail Scale** as needed, then click **Rebuild**. You can move the actor as a unit. Keep its Z axis upright. The camera and light controls in the sample live in its game mode and pawn. Placing just the actor preserves the host game's camera, lighting and input.
+4. Save the map. The actor retains its inputs and asset references and reconstructs the generated terrain and instances on load. Use the same plugin and assets to reproduce the layout.
+
+The included Meadow project disables Nanite with `r.Nanite=0` in [DefaultEngine.ini](Meadow/Config/DefaultEngine.ini). Its meshes use conventional LODs. This avoids a UE 5.8.3 Nanite scene update assertion reproduced on Mac while switching shadows on large instance batches. The plugin does not change the rendering settings of other projects. The [stress test](../docs/VALLEY.md#verification) exercises shadow and visibility changes.
+
+The river and terrain are continuous meshes. The river uses **Single Layer Water**. Enable desktop shader support and configure your reflection and shadow settings for the target GPU. Terrain uses 36 tiled mesh components. Collision defaults on for new actors and cooks asynchronously in game worlds. The walk-through disables collision and queries heights directly. Trees, rocks and water are visual only. The horizon reaches about 2.3 km from the origin on each axis. The detailed planting covers the central valley. The demo bounds movement to ±155 m.
+
+### Blueprint interface
+
+| Function | Result |
+| --- | --- |
+| Generate | Rebuild from a signed 32-bit seed. Generation is synchronous. Call at a loading boundary or on request. |
+| Next Habitat Seed | Find a seed for the next of eight regions with a hash search. Pass it to Generate. |
+| Region Name / Reach Name | Read the habitat and lower river form for the active layout. |
+| Set Season | Change leaves, flowering, bark, snow, ground and grasses in place. Use the function to apply a runtime change. |
+| Sample Surface | At local XY in cm, return land Z and water Z in cm, root moisture and canopy shade. Water Z equals land Z on dry ground. |
+| Sample Current | At local XY in cm, return visual drift in cm/s and depth in cm. Returns false outside the mesh and on dry ground. |
+| Plant Count / Read Plant | Read a 0-based census of trees, shrubs and herbs. Includes the family, life stage, local root, vitality, root moisture and family count. A seed change invalidates old indices. |
+
+For world coordinates, call **Inverse Transform Location** using the actor transform. Query the resulting X and Y, then transform the surface point back to world space. A current describes visual water movement. Buoyancy, character physics and sediment simulation belong to the host game.
+
+For C++, add `GrassEngine` to the dependency list in your module’s `.Build.cs`. This example assumes a valid `ARiverValley*` after BeginPlay.
+
+```cpp
+#include "RiverValley.h"
+
+void SetUpRiver(ARiverValley* Valley)
+{
+    Valley->Generate(1337);
+    Valley->SetSeason(EValleySeason::Autumn);
+    FVector2D Drift;
+    float Depth = 0;
+    if (Valley->SampleCurrent(FVector2D::ZeroVector, Drift, Depth))
+    {
+        UE_LOG(LogTemp, Display, TEXT("Channel depth %.0f cm"), Depth);
+    }
+}
+```
+
+The 57 prototype meshes each have three manually generated detail levels. Instancers share the assets. The [generator](GrassEngine/Source/GrassEngine/Public/ValleyModel.h), [tree geometry](GrassEngine/Source/GrassEngine/Public/FloraModel.h), [foliage texture](GrassEngine/Source/GrassEngine/Public/FloraAtlas.h) and [herbs](GrassEngine/Source/GrassEngine/Public/HerbModel.h) are portable C++. [Implementation and timings](../docs/VALLEY.md)
+
+## Add grass to a separate surface
+
+1. Copy the [plugin folder](GrassEngine) to `Plugins/GrassEngine` and compile your project against UE 5.8. If you built the Mac zip, you can extract it into `Plugins` instead.
+2. Enable **Grass Engine** under **Edit → Plugins**. Restart the editor and place a **Grass Field** actor on a ground surface. Bundled meshes and a two-sided foliage material come with the plugin. Python is used to regenerate the sample assets and run tests only.
+3. With the field selected, adjust **Extent** and **Clump Count**, then click **Rebuild**. The default half-size of 2,000 cm on each axis gives a 40 × 40 m square with 12,000 patches. Keep the actor at unit scale for predictable distances and bend bounds.
+4. For a landscape, select **Trace World Static**. Put the actor close enough that the vertical range covers the surface, and make sure the ground blocks world-static queries with simple collision. Set **Trace Half Height** and **Max Slope Degrees**. Rebuild and save the level. The top hit wins, so avoid overlapping roofs or bridges. Rebuild after editing the terrain or moving the field.
+
+The **Plane** option keeps all roots on local Z = 0. **Demonstration Hills** evaluates the sample's height function and belongs with its ground mesh. Moving an actor in the editor never performs per-patch landscape traces. Large rebuilds can stall the game thread, especially with tracing enabled. Save the populated field in the editor when possible.
+
+### Keep grass detail on a Landscape
+
+The **River Valley** actor supplies its own ground cover. A **Grass Field** leaves existing materials alone. For distant ground on a Landscape or a mesh, drag `/GrassEngine/Meadow/MF_GrassCover` into its material and connect your base color to **Soil**. Connect the mask or Landscape layer used for planting to **Planting**. Pass the function's **Ground** output to Base Color. The [installation guide](INSTALL.md) explains tint, distance and field edges. The rolling hills use the same [function](Materials/GrassCover.hlsl).
+
+## Shape the meadow
+
+- A fixed **Seed** reproduces jittered cell positions, rotations, flowering fraction and broad height and color variations. **Clump Count** accepts 1 to 500,000 candidates. To keep density steady, scale the count with area.
+- **Density Texture** accepts a single 2D source up to 2048 × 2048. Use a linear grayscale mask. Editor **Rebuild** bakes its red channel into the actor. Black rejects patches, white retains them and gray controls the acceptance probability. Local −X/−Y maps to (0,0). Mask rejection precedes ground traces. Clear the texture and rebuild to remove the mask. Invalid sources preserve the last successful field.
+- **Flowering Fraction** controls how many patches carry seed heads. **Edge Fade** shortens the outer band in centimetres. Use zero at boundaries shared with neighboring fields. This setting controls the physical edges of the planted field. Camera distance has a separate fade.
+- **Cull Distance** defaults to 7,200 cm. The bundled grass materials use a fade interval from 48% to 100% of the limit and finish contracting before removal. A lower **Detail Distance Scale** moves cheaper levels closer. The default is 0.64. **Cast Grass Shadows** starts off for new fields. The rolling meadow sample enables shadows with a 15 m directional shadow range and uses a 12,000 cm cutoff. The **V** key toggles grass shadows while preserving the same detail. **C** shows the current settings. Profile shadows with your project's own light settings.
+
+## Call from Blueprints
+
+| Function | Use |
+| --- | --- |
+| `Rebuild` | Apply scatter, surface, mesh and performance properties. Instances have no collision, overlap events or navigation contribution. |
+| `Get Patch Count` | Count surviving patches in both components. |
+| `Set Wind` | Give a world XY direction, strength from 0 to 2 and rate from 0 to 4. Use zero strength for still air. |
+| `Track Actor` | Supply a pawn or foot marker near the ground. Give it a null target to stop tracking. The sample uses a 70 cm contact radius. |
+| `Set Bend At` | Supply one world location and a radius in cm, up to 300. A zero radius clears the bend. Disable actor tracking when driving this manually. |
+
+The field tracks one swept contact. **Recovery Half Life** controls how quickly the trailing segment shrinks, with a default of 0.18 seconds. A stationary actor continues to press down the grass. Zero recovery gives a single live contact. The field has no per-blade update. Actor ticking stops when tracking, recovery and motion history have settled.
+
+## Rendering details
+
+| Level | Blades | Segments | Width multiplier | Sward triangles | Flowering triangles |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0 | 72 | 5 | 1.00 | 648 | 728 |
+| 1 | 48 | 3 | 1.60 | 240 | 256 |
+| 2 | 28 | 2 | 3.01 | 84 | 84 |
+| 3 | 20 | 1 | 6.38 | 20 | 20 |
+
+[BladeTransition](Materials/BladeTransition.hlsl) moves each fine ribbon onto its next coarser shape. Extra rows collapse onto retained rows. A disappearing blade narrows to its centerline. The material uses the tuft's projected size, the next screen threshold and stable timing per blade to finish the change before the mesh switch. The final distance fade uses **PerInstanceFadeAmount** to retract blades to their roots. Both operations run in the existing instancing path. The last level casts no individual shadows. The preceding level tapers its shadow as it recedes.
+
+[GrassBatchComponent](GrassEngine/Source/GrassEngine/Private/GrassBatchComponent.cpp) retains a hierarchy for grouping and queries. On UE 5.8 with GPU Scene, `r.InstancedStaticMeshes.GpuLod` and `r.CullInstances` enabled, the bundled four-level meshes use the native GPU instancer. Each clump's own scaled, wind-padded bounding box drives selection. A shared view callback supplies the primary view's LOD factor and mesh scale in custom primitive data slot 1. It updates batches when the value changes, without visiting the individual tufts. A scene capture or secondary viewport using a different lens can have a different transition point.
+
+With GPU selection unavailable, the engine falls back to its hierarchical renderer. [GrassBlend](GrassEngine/Source/GrassEngine/Private/GrassBlend.h) supplies the scaled render sphere through custom primitive data slot 0. The shader blends the same two recent camera positions as the hierarchical instancer where available. That path can lag after a fast stop. [Camera tests](../docs/valley/continuity/README.md) separate motion, holds and fixed-view sweeps.
+
+The vertex shader subtracts the vertex position from the target and root in camera-relative coordinates. This avoids subtracting two large absolute positions when a field is far from the world origin.
+
+The [mesh builder](GrassEngine/Source/GrassEngineEditor/Private/GrassAssetBuilder.cpp) writes seven UV sets. Replacement meshes need this layout or a matching replacement material.
+
+| Stream | Meaning |
+| --- | --- |
+| UV0 | Width and height coordinates of the blade |
+| UV1 | Tint and stable phase |
+| UV2 | Length and seed-head flag |
+| UV3 | Local root XY, with Z fixed at −1.25 cm |
+| UV4 | Target position XY in local centimetres |
+| UV5 | Target Z and next screen threshold, zero threshold on the last level |
+| UV6 | Target blade coordinates |
+| Vertex RGB | Target normal expressed in the source tangent basis. Byte 128 represents zero, with 127 steps on either side. |
+
+The builder compensates for Unreal’s sRGB conversion when it writes the direction bytes. The vertex shader decodes the target, blends in the local tangent basis and passes the resulting world normal to the pixel shader. The last level maps each vertex to itself. The asset check requires every normal on that level to encode as `(128, 128, 255)`. This catches a change in shading even when [the blade outline stays fixed](../docs/valley/continuity/README.md#shaded-blades).
+
+When upgrading, replace plugin content and code together. On opening a 0.3.0 level, the editor moves the stored matrices and per-instance material data into the new batches and builds their bounds once. It does no new terrain traces. Saving the upgraded level retains the new batches. The public **Grass** and **Seed Heads** properties point to the active components. Direct string lookups on internal subobjects should use `BladeBatch` and `FlowerBatch` in 0.3.1. Saved actors refresh their fade settings on registration and their projection radius when the instance tree is ready. Rebuild after changing the detail scale, distance settings or global foliage distance multipliers. The [valley terrain](../docs/VALLEY.md#distant-grass) calculates a mask from accepted roots on each rebuild.
+
+[BladeMotion](Materials/BladeMotion.hlsl) rotates root-to-vertex chords, caps movement to fit the expanded mesh bounds and limits downward displacement. Wind fades from 17 to 28 m. Farther away the shader skips wind and contact calculations while keeping the cheaper vertex transition active through the cull distance. Previous-frame contacts and trails feed the velocity pass. The two per-instance values encode dryness and a displacement limit. Mesh geometry and authored normals approximate curved leaves. Lighting uses root darkening, tip color, a fine rib that fades below pixel size, and two-sided transmission.
+
+## Build and reproduce
+
+Run from the **GrassEngine** folder with UE 5.8, its macOS toolchain and Python 3. Set `GRASS_UE_ROOT` to the installed Engine directory if necessary. The default is `/Users/Shared/Epic Games/UE_5.8/Engine`. The supplied project links to the sibling plugin in source and contains a regular plugin directory in the zip.
+
+```sh
+python3 Unreal/Scripts/meadow.py package
+python3 Unreal/Scripts/meadow.py check
+python3 Unreal/Scripts/meadow.py continuity --sizes
+python3 Unreal/Scripts/measure_transitions.py Unreal/Meadow/Saved/GrassCapture/Sizes --sizes
+python3 Unreal/Scripts/valley.py play --seed 17 --season autumn
+python3 Unreal/Scripts/valley.py walk
+python3 Unreal/Scripts/meadow.py play
+python3 tools/test_models.py
+```
+
+The first command runs Unreal's BuildPlugin, updates the editor modules and writes the plugin and project archives to `Dist`. To change the procedural meshes, materials or sample level, edit the [model](GrassEngine/Source/GrassEngine/Public/GrassModel.h), [HLSL](Materials) or [baker](Scripts/bake_meadow.py). Run `package` to compile C++ changes, `bake` to regenerate the distributed assets in an isolated project, then `package` again to distribute the new assets. Baking replaces the generated assets in this source tree.
+
+Build the native Apple silicon game with `python3 Unreal/Scripts/standalone.py`. It uses the installed engine's bundled .NET 10 and Xcode. It stages a project copy, compiles, cooks, generates the app bundle with UnrealBuildTool, packages and verifies the signature. An existing `Dist/Meadow.app` is preserved. Move it before requesting a fresh build. The app is locally signed for development and is not notarized for distribution.
+
+The capture tool supports `stills`, `atlas`, `look`, `film`, `journey`, `walk`, `stress` and `bench`. Add `--app` for the signed game. `--startup` exercises its configured startup map. `--label Example` writes into `Unreal/Meadow/Saved/ValleyCapture/Example`. Movie modes use ffmpeg and ffprobe. `--keep-frames` retains the source PNGs. For lower river rapids use `look --seed 0 --view 0 --light day`.
+
+To check the winter transition at the camera position used in the comparison, run the following commands. The first saves a single frame. The next two measure four 65-step sweeps. The [comparison guide](../docs/valley/continuity/README.md) explains the control renders.
+
+```sh
+python3 Unreal/Scripts/valley.py look --app --seed 1337 --view 3 --motion 0.887850467 --season winter --label SnowBank
+python3 Unreal/Scripts/meadow.py continuity --app
+python3 Unreal/Scripts/measure_transitions.py Unreal/Meadow/Saved/GrassCapture/Packaged
+```
+
+For the original rolling meadow, the [verification guide](../docs/VALIDATION.md) covers controller input, geometry and image checks. The [timing method](../docs/BENCHMARK.md) describes the standalone measurements.
