@@ -57,16 +57,27 @@ struct RockCache
 
 struct Range
 {
+    static constexpr float ParallaxHeight=720.f;
     Divide geology;
     std::vector<Column> profiles;
     std::vector<int> border;
-    std::array<float,Depth+1> radius;
+    std::array<float,Depth+1> radius,blend,nearBias;
     explicit Range(const World& w,float scale=1.f) : geology(w.river,scale),profiles(Columns)
     {
         for(int i=0;i<w.n-1;i+=w.compactStrips?Grid::stride(i-w.mid):1) border.push_back(i);
         border.push_back(w.n-1);
-        const float start=w.axis.back()+38.f;
-        for(int j=0;j<=Depth;++j) radius[j]=start*std::pow(Outer/start,float(j)/Depth);
+        const float edge=w.axis.back(),start=edge+38.f;
+        // Lowering the range leaves the valley walls at their original
+        // height. A high bank in this column can hide a peak that is visible
+        // from across the river. Relax only that bank's occlusion test,
+        // in proportion to its contribution to the blended surface.
+        const float extra=ParallaxHeight*std::max(0.f,Profiles[w.river.region].lift-geology.climate.lift);
+        for(int j=0;j<=Depth;++j)
+        {
+            radius[j]=start*std::pow(Outer/start,float(j)/Depth);
+            blend[j]=ramp(edge,edge+1160.f,radius[j]);
+            nearBias[j]=extra*(1.f-blend[j])/radius[j];
+        }
     }
 
     void sample(const World& w,int i,RockCache* cache=nullptr)
@@ -83,7 +94,7 @@ struct Range
             const float rock=reuse?row->height[j]:geology.bedrock(r*d.x,r*d.y);
             if(row && !reuse) row->height[j]=rock;
             const float bed=rock*geology.climate.lift;
-            z[j]=mix(low,bed,ramp(edge,edge+1160,r));
+            z[j]=mix(low,bed,blend[j]);
         }
         if(row && !reuse)
         {
@@ -112,7 +123,7 @@ struct Range
         // be a crest. Extra height accounts for lateral parallax on steep
         // flanks. This margin is empirical, not a bound for arbitrary travel.
         constexpr float Margin=.0007f;
-        const float high=210.f+720.f*geology.climate.lift;
+        const float high=210.f+ParallaxHeight*geology.climate.lift;
         const float low=-340.f*geology.climate.lift;
         const auto& h=result.h;
         std::bitset<Depth+1> candidate;
@@ -130,7 +141,7 @@ struct Range
         {
             const float t=(h[j]-high)/radius[j];
             if(candidate[j] && t>=prev && t>nearMax-Margin) result.crest[j]=true;
-            nearMax=std::max(nearMax,t);
+            nearMax=std::max(nearMax,t-nearBias[j]);
             prev=t;
         }
         auto band=result.crest;

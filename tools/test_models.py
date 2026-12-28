@@ -1,5 +1,6 @@
 """Run the portable C++ generation fixtures without starting Unreal."""
 import argparse
+import csv
 import os
 from pathlib import Path
 import subprocess
@@ -33,6 +34,18 @@ def main():
             if target == 'valley' and args.seeds:
                 subprocess.run([path, str(args.seeds)], check=True)
             print('PASS', target, flush=True)
+
+        # These banks hid a second ridge when viewed from the valley centre.
+        # The same ridge crossed the skyline at the edge of the walk.
+        sky = Path(stage)/'skyline'
+        subprocess.run([*flags, ROOT/'tools/compare_ranges.cpp', '-o', sky], check=True)
+        for seed, heights in [('0', ['35', '40', '45']), ('9000', ['35'])]:
+            output = subprocess.check_output([sky, seed, 'heights', *heights], text=True)
+            rows = list(csv.reader(output.splitlines()))
+            assert [r[1] for r in rows] == heights
+            for row in rows:
+                assert float(row[6]) < 1, (seed, row)
+        print('PASS projected skyline at low mountain heights', flush=True)
 
 
 if __name__ == '__main__':
