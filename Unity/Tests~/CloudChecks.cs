@@ -222,11 +222,36 @@ static class CloudChecks
         }
     }
 
+    // Examples from the guide. Only the landscape seed and season change.
+    static void SeasonalSkies()
+    {
+        var examples = new[] {
+            (1337, CloudFamily.Cumulus, CloudFamily.Cirrus),
+            (1336, CloudFamily.Lenticular, CloudFamily.SeaOfClouds),
+            (1345, CloudFamily.Cirrus, CloudFamily.Stratocumulus),
+            (12, CloudFamily.Stratocumulus, CloudFamily.Stratocumulus),
+            (133, CloudFamily.SeaOfClouds, CloudFamily.SeaOfClouds),
+            (7, CloudFamily.Cumulonimbus, CloudFamily.SeaOfClouds),
+            (4, CloudFamily.Mammatus, CloudFamily.SeaOfClouds),
+            (0, CloudFamily.Supercell, CloudFamily.SeaOfClouds)
+        };
+        foreach (var (seed, summer, winter) in examples)
+        {
+            var climate = ValleyLandscape.ClimateFor(seed);
+            int shape = ValleyCloudForm.WeatherSeed(seed, true, 0);
+            CloudFamily Family(ValleySeason season) =>
+                ValleyCloudForm.Resolve(CloudFamily.Automatic, shape, seed, climate, season);
+            Check(Family(ValleySeason.Summer) == summer && Family(ValleySeason.Winter) == winter,
+                $"Automatic weather changed for valley {seed}");
+        }
+    }
+
     public static void Run(ValleyLandscape map, string output)
     {
         Clock();
         Playback();
         MovingSun();
+        SeasonalSkies();
         Check(ValleyCloudForm.WeatherSeed(1337, true, -2) == 18 &&
             ValleyCloudForm.WeatherSeed(int.MinValue, true, 0) == unchecked(int.MinValue - 1319) &&
             ValleyCloudForm.WeatherSeed(-1, false, int.MinValue) == int.MinValue, "Weather seed changed");
@@ -243,8 +268,6 @@ static class CloudChecks
             Check(family == ValleyCloudForm.Resolve(family, -1, -1, climate, season), "Preset changed on another seed");
         }
         Check(families.Count == 8, "An automatic weather family is unreachable");
-        Check(ValleyCloudForm.Resolve(CloudFamily.Automatic, 18, 1337, ValleyClimate.PineHighlands,
-            ValleySeason.Summer) == CloudFamily.Cumulus, "Unexpected default family");
         Check(Marshal.SizeOf<ValleyCloudSky>() == 9 * 16, "Cloud constants must fit nine float4s");
 
         map.Camera(ValleyView.Cloudscape, out var eye, out var target);

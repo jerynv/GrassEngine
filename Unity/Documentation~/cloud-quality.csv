@@ -1,5 +1,5 @@
 family,projection_mae,projection_rmse,blend_mae,blend_rmse
-cumulus,0.56548,2.93148,0.04056,0.24240
+cumulus,0.56548,2.93145,0.04056,0.24240
 cumulonimbus,0.67519,3.27837,0.05259,0.26318
 cirrus,0.91933,2.26563,0.07245,0.27086
 lenticular,0.26492,1.01654,0.01464,0.12110
