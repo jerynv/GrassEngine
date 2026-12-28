@@ -235,7 +235,7 @@ int main(int argc,char** argv)
         {
             // Reuse a single cache through changes of seed, climate and
             // relief. The row at the foot must still meet the current basin.
-            Range replay(w);
+            Range replay(w,1.f,1800.f);
             for(int i=0;i<Columns;++i)
             {
                 replay.sample(w,i,&cache);
@@ -252,6 +252,26 @@ int main(int argc,char** argv)
                     assert(scaled.profiles[i].h==expected);
                 }
             }
+            // Recompute the crest flags for the high observer using the
+            // original samples, then check the silhouette along every strip.
+            Range flight(w,1.f,1800.f);
+            for(int i=0;i<Columns;++i) replay.filter(i,flight.profiles[i]);
+            for(int i=0;i<Columns;++i)
+            {
+                Range::Strip strip;
+                flight.select(i,strip,false);
+                assert(strip.count>=2 && strip.count<=Depth+1);
+                for(int q=1;q<strip.count;++q) assert(strip.row[q]>strip.row[q-1]);
+                for(float eye:{0.f,970.f,1510.f,1800.f})
+                {
+                    const auto& h=flight.profiles[i].h;
+                    const auto slope=[&](int k){ return (h[k]-eye)/flight.radius[k]; };
+                    int crest=0;
+                    for(int k=1;k<=Depth;++k) if(slope(k)>slope(crest)) crest=k;
+                    assert(std::binary_search(strip.row.begin(),strip.row.begin()+strip.count,crest));
+                }
+            }
+            if(key==1337) assert(verify(w,flight,false,true)<Columns*Depth);
         }
         std::vector<Column> filtered(Columns);
         for(int i=0;i<Columns;++i) r.filter(i,filtered[i]);

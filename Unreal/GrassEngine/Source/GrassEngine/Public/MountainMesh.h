@@ -59,10 +59,12 @@ struct Range
 {
     static constexpr float ParallaxHeight=720.f;
     Divide geology;
+    float viewHeight;
     std::vector<Column> profiles;
     std::vector<int> border;
     std::array<float,Depth+1> radius,blend,nearBias;
-    explicit Range(const World& w,float scale=1.f) : geology(w.river,scale),profiles(Columns)
+    explicit Range(const World& w,float scale=1.f,float maxHeight=210.f)
+        : geology(w.river,scale),viewHeight(std::max(210.f,maxHeight)),profiles(Columns)
     {
         for(int i=0;i<w.n-1;i+=w.compactStrips?Grid::stride(i-w.mid):1) border.push_back(i);
         border.push_back(w.n-1);
@@ -123,7 +125,7 @@ struct Range
         // be a crest. Extra height accounts for lateral parallax on steep
         // flanks. This margin is empirical, not a bound for arbitrary travel.
         constexpr float Margin=.0007f;
-        const float high=210.f+ParallaxHeight*geology.climate.lift;
+        const float high=viewHeight+ParallaxHeight*geology.climate.lift;
         const float low=-340.f*geology.climate.lift;
         const auto& h=result.h;
         std::bitset<Depth+1> candidate;
@@ -168,7 +170,9 @@ struct Range
         // secant stays inside every intervening sample's error interval.
         const auto crest=profiles[i].crest | profiles[(i+1)%Columns].crest |
                         profiles[(i+Columns-1)%Columns].crest;
-        constexpr float Eye=160.f;
+        // A ridge hidden from the riverbank may come into view above a cloud
+        // inversion. Select for the whole flight envelope once, before the cut.
+        const float eye=viewHeight>210.f?viewHeight+100.f:160.f;
         constexpr int MaxHidden=96;
         int base=0,trough=0;
         strip.count=1;
@@ -178,7 +182,7 @@ struct Range
         for(int j=1;j<=Depth;++j)
         {
             const float r=radius[j];
-            const float angle=(z[j]-Eye)/r;
+            const float angle=(z[j]-eye)/r;
             const bool reverse=angle<horizon-.0034f;
             // A single chord across the back of two ridges can cut across
             // the sky when seen from the side. Keep the lowest apparent
@@ -187,7 +191,7 @@ struct Range
             if(j==base+1 || angle<lowest) { lowest=angle; trough=j; }
             if(hidden && j-base>6 && (!reverse || crest[j] || j-base>=MaxHidden || j==Depth))
             {
-                if(trough>base+20 && z[base]-Eye>radius[base]*(horizon-.018f))
+                if(trough>base+20 && z[base]-eye>radius[base]*(horizon-.018f))
                     strip.row[strip.count++]=base+5;
                 if(trough>base+1 && trough<j-2) strip.row[strip.count++]=trough;
             }

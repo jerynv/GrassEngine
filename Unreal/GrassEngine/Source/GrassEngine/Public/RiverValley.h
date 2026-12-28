@@ -66,6 +66,10 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Valley|Mountains",meta=(ClampMin="0.35",ClampMax="1.55"))
     float MountainHeightScale=1.f;
 
+    /** Highest camera altitude over the valley centre. Higher views reveal more reverse slopes. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,AdvancedDisplay,Category="Valley|Mountains",meta=(ClampMin="210",ClampMax="3000",Units="m"))
+    float MountainViewHeightMetres=210.f;
+
     /** Keep about 2 MiB of unscaled rock for repeated height or detail changes. */
     UPROPERTY(EditAnywhere,BlueprintReadWrite,AdvancedDisplay,Category="Valley|Mountains")
     bool bCacheMountainShape=false;

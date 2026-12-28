@@ -439,7 +439,7 @@ void ARiverValley::BuildMountains(bool KeepForest)
     const double Start=FPlatformTime::Seconds();
     if(bCacheMountainShape && !CachedShape) CachedShape=MakeShared<RockCache>();
     auto* Cache=CachedShape.Get();
-    Range Ridges(*Basin,FMath::Clamp(MountainHeightScale,.35f,1.55f));
+    Range Ridges(*Basin,FMath::Clamp(MountainHeightScale,.35f,1.55f),MountainViewHeightMetres);
     // Work on plain buffers only. UObject calls and section submission stay
     // on the game thread. Group adjacent rays to amortise scheduling overhead.
     constexpr int Batch=16;
