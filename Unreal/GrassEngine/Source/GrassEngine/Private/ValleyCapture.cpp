@@ -37,6 +37,7 @@ public:
     EMode Mode;
     int Frame=0,Stage=0,Seed=0,Count=0;
     int32 WeatherChoice=-1;
+    int32 FixedPatches=0,HeldPatches=0;
     float Land=0,Summit=0;
     double Last=0;
     FTransform HeldView;
@@ -62,6 +63,7 @@ public:
         Seed=P.Field->Seed;
         WeatherChoice=P.CloudMode;
         Count=P.Field->GetPatchCount();
+        FixedPatches=P.Field->AGrassField::GetPatchCount();
         Start=P.XY;
         Land=P.Field->GetBasin()->site(34.4f,-18.8f).land;
         Rows=TEXT("repeat,variant,frame,width,height,wall_ms,game_ms,render_ms,gpu_ms,draws,primitives\n");
@@ -418,15 +420,25 @@ public:
         if(I==Finish+158 && (!FMath::IsNearlyEqual(Summit,F.HighestSummitMetres,.01f) || F.GetPatchCount()!=Count))
         { End(false); return; }
         Key(EKeys::SpaceBar,Finish+160);
-        if(I==Finish+171 && (!P.Sky.IsValid() || P.View!=13 || P.CloudMode!=-1 || P.CloudKind!=0 ||
-                            P.Sky->Seed!=18 || !P.Sky->Clouds->GetMaterial()))
-        { End(false); return; }
+        if(I==Finish+171)
+        {
+            // Space moves the observer outside the fixed riverbank planting.
+            // Weather switches must preserve both populations at this pose.
+            HeldPatches=F.GetPatchCount();
+            UE_LOG(LogTemp,Display,TEXT("Valley sky view | %d fixed, %d travelling patches"),
+                F.AGrassField::GetPatchCount(),HeldPatches-F.AGrassField::GetPatchCount());
+            if(!P.Sky.IsValid() || P.View!=13 || P.CloudMode!=-1 || P.CloudKind!=0 ||
+               P.Sky->Seed!=18 || !P.Sky->Clouds->GetMaterial() ||
+               F.AGrassField::GetPatchCount()!=FixedPatches || HeldPatches<=FixedPatches)
+            { End(false); return; }
+        }
         for(int K=1;K<=8;++K)
         {
             const int First=Finish+172+K*9;
             Key(EKeys::Z,First);
             if(I==First+6 && (P.CloudKind!=K || P.Sky->Clouds->IsVisible()!=(K<8) ||
-                (K<8 && int(P.Sky->Family)!=K) || F.Seed!=1337 || F.GetPatchCount()!=Count))
+                (K<8 && int(P.Sky->Family)!=K) || F.Seed!=1337 ||
+                F.AGrassField::GetPatchCount()!=FixedPatches || F.GetPatchCount()!=HeldPatches))
             { End(false); return; }
         }
         Key(EKeys::LeftShift,Finish+256,6);
@@ -447,13 +459,15 @@ public:
         {
             HeldView=P.Eye->GetComponentTransform();
             HeldBearing=P.Sky->GetActorRotation().Yaw;
+            HeldPatches=F.GetPatchCount();
         }
         Key(EKeys::Period,Finish+312);
-        if(I==Finish+318 && (P.Sky->Seed!=19 || P.CloudKind!=0 || F.GetPatchCount()!=Count || F.Seed!=1337))
+        if(I==Finish+318 && (P.Sky->Seed!=19 || P.CloudKind!=0))
         { End(false); return; }
         Key(EKeys::Comma,Finish+320);
         if((I==Finish+318 || I==Finish+325) &&
-           (!HeldView.Equals(P.Eye->GetComponentTransform(),.001) ||
+           (F.Seed!=1337 || F.AGrassField::GetPatchCount()!=FixedPatches || F.GetPatchCount()!=HeldPatches ||
+            !HeldView.Equals(P.Eye->GetComponentTransform(),.001) ||
             !FMath::IsNearlyEqual(HeldBearing,P.Sky->GetActorRotation().Yaw,.001)))
         { End(false); return; }
         Key(EKeys::B,Finish+326);
@@ -550,11 +564,18 @@ public:
                 auto& F=*P.Field.Get();
                 F.MountainDetail=EMountainDetail(V);
                 F.Rebuild();
-                if(F.GetPatchCount()!=Count || F.Seed!=Seed ||
+                // Rebuild clears the travel window. Restore the original
+                // camera before comparing both layers with the first frame.
+                P.Place(P.View);
+                if(F.AGrassField::GetPatchCount()!=FixedPatches || F.GetPatchCount()!=Count || F.Seed!=Seed ||
                    (V==0?F.MountainTriangles!=0:V==1?F.MountainTriangles<=0 || F.MountainTriangles>=500000:
                     F.MountainTriangles<1048576))
-                { End(false); return; }
-                P.Place(P.View);
+                {
+                    UE_LOG(LogTemp,Error,TEXT("Valley range %d | %d/%d fixed, %d/%d total patches, %d triangles"),
+                        V,F.AGrassField::GetPatchCount(),FixedPatches,F.GetPatchCount(),Count,F.MountainTriangles);
+                    End(false);
+                    return;
+                }
             }
             else if(SkyCost)
             {
