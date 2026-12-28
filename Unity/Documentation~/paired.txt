@@ -1,0 +1,12 @@
+Apple M5 Pro, mode 4, 1 samples, 768 patches, near/mid/far 3718/24139/18461, 46318 visible tufts, 0 shadows, 965492 triangles
+ABBA alternating, 120 warmup frames. 360 paired frames, LOD faster in 327, median LOD/full 0.524
+Full p50 2.599 ms p95 7.734 ms
+360 GPU frames, p50 0.979 ms, p95 3.995 ms
+Apple M5 Pro, mode 4, 1 samples, 768 patches, near/mid/far 3718/24139/18461, 46318 visible tufts, 0 shadows, 965492 triangles
+ABBA alternating, 120 warmup frames. 360 paired frames, LOD faster in 308, median LOD/full 0.538
+Full p50 2.336 ms p95 10.017 ms
+360 GPU frames, p50 1.256 ms, p95 7.045 ms
+Apple M5 Pro, mode 4, 1 samples, 768 patches, near/mid/far 3718/24139/18461, 46318 visible tufts, 0 shadows, 965492 triangles
+ABBA alternating, 120 warmup frames. 360 paired frames, LOD faster in 328, median LOD/full 0.536
+Full p50 1.227 ms p95 5.555 ms
+360 GPU frames, p50 0.639 ms, p95 3.102 ms

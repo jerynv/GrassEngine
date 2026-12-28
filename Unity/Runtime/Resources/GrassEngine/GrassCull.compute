@@ -1,0 +1,152 @@
+#pragma kernel CullPatches
+#pragma kernel CullTufts
+#pragma kernel CullTuftsSmooth
+
+// No wave intrinsics or work graphs required. The first counter feeds a GPU dispatch.
+StructuredBuffer<float4> _Patches;
+AppendStructuredBuffer<uint> _AcceptedPatches;
+StructuredBuffer<uint> _PatchIds;
+
+struct Tuft
+{
+    float4 rootHeight;
+    float4 yawSlopeTone;
+};
+StructuredBuffer<Tuft> _Roots;
+RWStructuredBuffer<float4> _Motion;
+RWStructuredBuffer<uint> _Blend;
+AppendStructuredBuffer<uint> _NearIds;
+AppendStructuredBuffer<uint> _MidIds;
+AppendStructuredBuffer<uint> _FarIds;
+AppendStructuredBuffer<uint> _ShadowIds;
+
+uint _PatchCount;
+float4 _Planes[6];
+float4 _Viewer;        // camera XYZ, maximum distance
+float4 _Forward;       // camera forward XYZ, vertical projection scale in pixels
+float4 _Lod;           // near pixels, mid pixels, ortho flag, wind amplitude
+float4 _Limits;        // conservative tuft radius, shadow distance, motion tag, print radius
+float4 _Wind;          // normalized direction XZ, elapsed seconds, advection speed
+float4 _TrailBounds;   // min XZ and max XZ
+float4 _Trail[16];     // contact XYZ, remaining strength
+uint _PrintCount;
+
+bool InFrustum(float3 p, float radius)
+{
+    [unroll] for (uint i = 0; i < 6; ++i)
+        if (dot(_Planes[i].xyz, p) + _Planes[i].w < -radius) return false;
+    return true;
+}
+
+[numthreads(64, 1, 1)]
+void CullPatches(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= _PatchCount) return;
+    float4 patch = _Patches[id.x];
+    if (patch.w < 0) return;
+    float3 delta = patch.xyz - _Viewer.xyz;
+    float d2 = dot(delta, delta);
+    float range = _Viewer.w + patch.w;
+    if (d2 > range * range) return;
+    // The shadow pass must still see nearby casters behind the camera.
+    float shadowRange = _Limits.y + patch.w;
+    bool mayCast = _Limits.y > 0 && d2 <= shadowRange * shadowRange;
+    if (mayCast || InFrustum(patch.xyz, patch.w + _Limits.x))
+        _AcceptedPatches.Append(id.x);
+}
+
+float3 Deform(float3 root, float height, float seed)
+{
+    float along = dot(root.xz, _Wind.xy);
+    float2 across = float2(-_Wind.y, _Wind.x);
+    float lateral = dot(root.xz, across);
+    float phase = (along - _Wind.z * _Wind.w) * 0.86;
+    float gust = 0.52 + 0.29 * sin(phase + 0.78 * sin(lateral * 0.62))
+               + 0.14 * sin(phase * 2.07 + lateral * 0.83 + seed * 0.85);
+    float2 lean = _Lod.w * (_Wind.xy * gust + across * (0.14 * sin(phase * 1.43 + seed)));
+
+    float pressure = 0;
+    float2 push = 0;
+    [branch] if (_PrintCount > 0 && all(root.xz >= _TrailBounds.xy) && all(root.xz <= _TrailBounds.zw))
+    {
+        [loop] for (uint i = 0; i < _PrintCount; ++i)
+        {
+            float3 d = root - _Trail[i].xyz;
+            float above = max(0, abs(d.y) - height);
+            float dist2 = dot(d.xz, d.xz);
+            float edge = saturate(1 - (dist2 + above * above) / (_Limits.w * _Limits.w));
+            float strength = edge * edge * _Trail[i].w;
+            if (strength > pressure)
+            {
+                pressure = strength;
+                push = d.xz * rsqrt(max(1e-5, dist2));
+            }
+        }
+    }
+    lean = lerp(lean, push * 0.73, pressure);
+    // Lower bending tips as their arc stretches outward. Compression survives contact.
+    return float3(lean, min(0.76, pressure * 0.62 + 0.26 * dot(lean, lean)));
+}
+
+// One 32-bit value per root, shared by every pass. The topology switches at
+// exactly 511 and 1022. The other fields taper the visible and shadow silhouettes.
+uint PackBlend(float pixels, float distanceToEye, float seed)
+{
+    float detail = 0;
+    if (_Lod.y > 0)
+    {
+        float nearBlend = 1 - smoothstep(_Lod.x, _Lod.x * 1.37, pixels);
+        float midBlend = 1 - smoothstep(_Lod.y, min(_Lod.y * 1.52, _Lod.x), pixels);
+        detail = nearBlend + midBlend;
+    }
+    float range = _Viewer.w * (0.84 + 0.16 * seed);
+    float castRange = _Limits.y * (0.83 + 0.17 * seed);
+    float cover = smoothstep(0, 0.45, 1 - distanceToEye / range);
+    float shadow = castRange > 0 ? smoothstep(0, 0.44, 1 - distanceToEye / castRange) : 0;
+    return (uint)round(511 * detail) | ((uint)round(2047 * cover) << 10) |
+        ((uint)round(2047 * shadow) << 21);
+}
+
+void CullLane(uint3 group, uint lane, bool withBlend)
+{
+    uint index = _PatchIds[group.x] * 64 + lane;
+    Tuft tuft = _Roots[index];
+    float h = tuft.rootHeight.w;
+    if (h <= 0) return;
+    float3 root = tuft.rootHeight.xyz;
+    float3 delta = root - _Viewer.xyz;
+    float distanceToEye = length(delta);
+    if (distanceToEye >= _Viewer.w) return;
+
+    // Derive a fixed random threshold from baked orientation, independent of the frame.
+    float seed = frac(dot(tuft.yawSlopeTone.xy, float2(137.91, 57.33)));
+    bool cast = _Limits.y > 0 && distanceToEye < _Limits.y * (0.83 + 0.17 * seed);
+    bool visible = distanceToEye < _Viewer.w * (0.84 + 0.16 * seed)
+                && InFrustum(root, _Limits.x);
+    if (!cast && !visible) return;
+
+    _Motion[index] = float4(Deform(root, h, seed), _Limits.z);
+    if (cast) _ShadowIds.Append(index);
+
+    // Resolve the same stable handoff points used by the original three lists.
+    float depth = _Lod.z > 0.5 ? 1 : max(0.05, dot(delta, _Forward.xyz));
+    float pixels = h * _Forward.w * (0.85 + seed * 0.3) / depth;
+    if (withBlend) _Blend[index] = PackBlend(pixels, distanceToEye, seed);
+    if (!visible) return;
+    if (pixels >= _Lod.x) _NearIds.Append(index);
+    else if (pixels >= _Lod.y) _MidIds.Append(index);
+    else _FarIds.Append(index);
+}
+
+// Keep the original kernel and ID layout available to existing custom integrations.
+[numthreads(64, 1, 1)]
+void CullTufts(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
+{
+    CullLane(group, lane, false);
+}
+
+[numthreads(64, 1, 1)]
+void CullTuftsSmooth(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
+{
+    CullLane(group, lane, true);
+}

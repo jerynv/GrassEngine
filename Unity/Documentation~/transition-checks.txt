@@ -1,0 +1,7 @@
+Apple M5 Pro, isolated grass transition checks
+Perspective: 16384 x 5 mm, 2 switches, max step detail 2/511, cover 1/2047, shadow 3/2047. Both fades reach zero before culling. Repeat time-independent.
+Orthographic: 16384 x 5 mm, 0 switches, max step detail 0/511, cover 1/2047, shadow 3/2047. Both fades reach zero before culling. Repeat time-independent.
+Forward and biased shadow caster fully disappear at zero profile.
+Velocity responds to detail and range changes. Stationary and stale history produce zero motion.
+Near to mid: alpha residual 94.665% -> 0.237%, RGB residual 23.045% -> 0.238% (4 yaw angles, 512 square, 4x MSAA).
+Mid to far: alpha residual 172.334% -> 0.013%, RGB residual 43.049% -> 0.196% (4 yaw angles, 512 square, 4x MSAA).

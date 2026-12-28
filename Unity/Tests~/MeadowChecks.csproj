@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Runtime/MeadowLayout.cs" />
+    <Compile Include="../Runtime/TuftGeometry.cs" />
+    <Compile Include="../Runtime/Valley*.cs" />
+    <Compile Include="../Samples~/Meadow/MeadowLandscape.cs" />
+  </ItemGroup>
+</Project>

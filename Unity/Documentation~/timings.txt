@@ -1,0 +1,12 @@
+Apple M5 Pro, mode 0, 1 samples, 768 patches, near/mid/far 3718/24139/18461, 46318 visible tufts, 0 shadows, 965492 triangles
+360 timed GPU frames after 15 warmup, p50 1.174 ms, p95 4.076 ms
+Apple M5 Pro, mode 1, 1 samples, 768 patches, near/mid/far 46318/0/0, 46318 visible tufts, 0 shadows, 3890712 triangles
+360 timed GPU frames after 15 warmup, p50 2.235 ms, p95 8.935 ms
+Apple M5 Pro, mode 1, 1 samples, 768 patches, near/mid/far 46318/0/0, 46318 visible tufts, 0 shadows, 3890712 triangles
+360 timed GPU frames after 15 warmup, p50 1.267 ms, p95 6.903 ms
+Apple M5 Pro, mode 0, 1 samples, 768 patches, near/mid/far 3718/24139/18461, 46318 visible tufts, 0 shadows, 965492 triangles
+360 timed GPU frames after 15 warmup, p50 0.691 ms, p95 3.337 ms
+Apple M5 Pro, mode 0, 1 samples, 768 patches, near/mid/far 3718/24139/18461, 46318 visible tufts, 0 shadows, 965492 triangles
+360 timed GPU frames after 15 warmup, p50 2.346 ms, p95 6.555 ms
+Apple M5 Pro, mode 1, 1 samples, 768 patches, near/mid/far 46318/0/0, 46318 visible tufts, 0 shadows, 3890712 triangles
+360 timed GPU frames after 15 warmup, p50 1.139 ms, p95 1.225 ms

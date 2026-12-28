@@ -1,0 +1,89 @@
+# Reproduce the Unity package checks
+
+This directory ends in a tilde so Unity ignores the native probe and command-line test entry point.
+
+## Portable CPU fixture
+
+With .NET 8, run the following from the Unity package root. The executable compiles the actual layout, mesh builder and sample terrain without requiring Unity assemblies.
+
+```sh
+dotnet run --project "Tests~/MeadowChecks.csproj" -c Release
+```
+
+Set `VALLEY_SWEEP=512` to add the longer drainage and plant census run. Pass a directory after `--` to export the meadow GPU fixture. An optional second directory exports the valley, followed by an optional signed integer seed. The tests validate native data layouts, overlapping and rotated grids, slopes, exclusions, repeatability, LOD correspondence and the sample terrain. They also check connected water, downhill grades, all tree families and growth states, seasonal atlas data, procedural meshes and riverbank masking. The test executable targets .NET 8. Validation used Roslyn and the .NET 10 runtime bundled with Unreal 5.8 with major-version roll-forward enabled. Runtime and sample assemblies were compiled separately against the .NET Standard 2.1 API.
+
+## Optional standalone Metal probe
+
+The probe needs a Metal Mac, Xcode command-line tools, Python 3.9 or newer, [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross), and DXC with SPIR-V output. The measured build used SPIRV-Cross 1.4.370.0 and the DXC library bundled with Unreal Engine 5.8. There are no package runtime dependencies on these tools.
+
+For headers, set `GRAPHICS` to a local checkout of [Unity Graphics](https://github.com/Unity-Technologies/Graphics/tree/7df184c4d06701cf7e1782ef585f4e0d506331e5) at revision `7df184c4d06701cf7e1782ef585f4e0d506331e5` or `52dcb5726277b769559de8bf0155f7b021bea913`. Only the core, universal and universal-config shader includes under `Packages` are needed. Set `CG_INCLUDES` to the directory containing Unity 6’s [UnityIndirect.cginc](https://github.com/chsxf/unity-built-in-shaders/blob/6000.0/Shaders/CGIncludes/UnityIndirect.cginc). Toolchains and third-party headers stay outside this package.
+
+From the package root, use a new scratch directory. The script writes translated sources, SPIR-V, binaries and PNGs there.
+
+```sh
+GRASS_PACKAGE="$PWD"
+GRASS_SCRATCH="$(mktemp -d)"
+dotnet run --project "$GRASS_PACKAGE/Tests~/MeadowChecks.csproj" -c Release -- "$GRASS_SCRATCH/fixture"
+cd "$GRASS_SCRATCH"
+python3 "$GRASS_PACKAGE/Tests~/Metal/prepare.py" \
+  --graphics "$GRAPHICS" --cg-includes "$CG_INCLUDES" \
+  --ue-engine "/Users/Shared/Epic Games/UE_5.8/Engine"
+./TransitionProbe
+./MetalProbe 4 1 5 2 landscape.png
+./MetalProbe 4 1 6 2 landscape-contact.png
+./MetalProbe 4 1 0 2 lod-msaa.png
+./MetalProbe 4 1 1 2 full-msaa.png
+./MetalProbe 4 1 2 2 away.png
+./MetalProbe 4 1 3 2 contact.png
+python3 "$GRASS_PACKAGE/Tests~/Metal/paired.py"
+```
+
+Use `--dxc /path/to/dxc` in place of `--ue-engine` for a separate compiler. Use `--spirv-cross /path/to/spirv-cross` to override the default executable. The driver extracts the shared HLSL and each pass directly from the package. It compiles the D3D11 macro path to SPIR-V with DXC and translates the base stages into Metal. The runtime probe binds constants to the offsets emitted for the pinned headers and compiler. A different compiler or header version can change the layout. Check the generated Metal buffer declarations before using alternate toolchains.
+
+Arguments are sample count (1 or 4), frame count, fixture mode, starting wind time in seconds, and output PNG. The timing tests use no MSAA. Mode 0 enables projected LOD on the flat field. Mode 1 forces the near mesh for all visible tufts. Mode 2 faces away from the field. Mode 3 checks contact and off-camera shadow candidates. Mode 4 alternates LOD and full detail in pairs after a 120-frame warmup. Modes 5 and 6 add the rolling sample terrain and a procedural background with and without contact.
+
+`TransitionProbe` takes no arguments. Use the current C# fixture including the three `parents*.bin` edge streams. It sends two 16,384-position sweeps through `CullTuftsSmooth`, repeats each with changed wind time and tests list membership, monotone range fades and the two topology endpoints. It renders a single tuft in four orientations using the package’s forward stage, exercises the shadow caster with a nonzero normal bias and verifies motion with valid and stale previous-frame tags. It fails if endpoint alpha or RGB error exceeds 1% of the incoming silhouette, using the normalization in [the measurements](../Documentation~/Validation.md#crossing-a-detail-boundary).
+
+Timing uses each completed Metal command buffer’s `GPUEndTime - GPUStartTime`. The probe waits between frames to inspect failures and record measurements. This deliberately differs from an engine’s pipelined frame scheduling. The package itself has no synchronous count readback.
+
+`paired.py` executes three 840-frame trials and saves `paired.csv` and `paired-summary.json` in the working directory. Each trial discards 120 frames and compares the remaining 360 pairs. The script checks order, wind time, visible counts and triangle counts before calculating the median and nearest-rank p95. For a single trial, run `./MetalProbe 1 840 4 2 paired.png trial.csv`. The sixth argument requests per-pair data for mode 4.
+
+[Recorded measurements and limitations](../Documentation~/Validation.md).
+
+## Render the seeded valley on Metal
+
+Start in the package root with the same header and compiler paths described above. This standalone probe renders a single frame and records no timing data. Reserve a few hundred megabytes in the temporary directory for the generated fixture and compiler outputs.
+
+```sh
+GRASS_PACKAGE="$PWD"
+GRASS_SCRATCH="$(mktemp -d)"
+dotnet run --project "$GRASS_PACKAGE/Tests~/MeadowChecks.csproj" -c Release -- \
+  "$GRASS_SCRATCH/fixture" "$GRASS_SCRATCH/valley" 1337
+cd "$GRASS_SCRATCH"
+python3 "$GRASS_PACKAGE/Tests~/Metal/prepare.py" \
+  --graphics "$GRAPHICS" --cg-includes "$CG_INCLUDES" \
+  --ue-engine "/Users/Shared/Epic Games/UE_5.8/Engine"
+python3 "$GRASS_PACKAGE/Tests~/Metal/valley.py" \
+  --graphics "$GRAPHICS" --cg-includes "$CG_INCLUDES" \
+  --ue-engine "/Users/Shared/Epic Games/UE_5.8/Engine"
+./ValleyProbe 0 2 river-spring.png
+./ValleyProbe 1 0 river-summer.png
+./ValleyProbe 1 3 river-rapids.png
+./ValleyProbe 2 1 river-autumn.png
+./ValleyProbe 3 0 river-winter.png
+./ValleyProbe 3 4 winter-ridge-hard.png --hard
+./ValleyProbe 3 4 winter-ridge-smooth.png
+```
+
+Pass the same DXC and SPIRV-Cross options to both Python scripts. `prepare.py` builds the grass stages and DXC driver used by `valley.py`. The arguments select season (0 spring, 1 summer, 2 autumn, 3 winter), camera (0 river bank, 1 watershed, 2 meadow edge, 3 upper river, 4 fixed ridge) and destination PNG. The optional `--hard` control selects the original `CullTufts` kernel, hard mesh switches and no distant meadow tint. Camera 4 looks from (−16, 17, −75) toward (−3, 0, −20) in the seed 1337 valley.
+
+To reproduce the other gallery images, export the fixture again with the corresponding seed. The shader build is shared across seeds. Run `./ValleyProbe 1 CAMERA OUTPUT.png` for the summer views.
+
+| Seed | Camera | Gallery subject |
+| ---: | ---: | --- |
+| 76081 | 0 / 3 | Wet glen / river island |
+| 0 / −1 | 3 | Point bar / deep pool |
+| 9 / 13 | 1 | Fire regrowth / chalk downs |
+| 10 / 6 | 0 | Red gorge / lowland fen |
+
+See [the valley validation notes](../Documentation~/RiverValley.md) for render settings and limitations.

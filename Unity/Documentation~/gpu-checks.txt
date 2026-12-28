@@ -1,0 +1,6 @@
+Apple M5 Pro, mode 0, 4 samples, 768 patches, near/mid/far 3718/24139/18461, 46318 visible tufts, 0 shadows, 965492 triangles
+Apple M5 Pro, mode 1, 4 samples, 768 patches, near/mid/far 46318/0/0, 46318 visible tufts, 0 shadows, 3890712 triangles
+Apple M5 Pro, mode 3, 4 samples, 908 patches, near/mid/far 3718/24139/18461, 46318 visible tufts, 11913 shadows, 965492 triangles
+Apple M5 Pro, mode 2, 4 samples, 0 patches, near/mid/far 0/0/0, 0 visible tufts, 0 shadows, 0 triangles
+Apple M5 Pro, mode 5, 4 samples, 792 patches, near/mid/far 3359/22939/21582, 47880 visible tufts, 0 shadows, 919020 triangles
+Apple M5 Pro, mode 6, 4 samples, 792 patches, near/mid/far 3359/22939/21582, 47880 visible tufts, 0 shadows, 919020 triangles

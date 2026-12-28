@@ -1,0 +1,45 @@
+{
+  "trials": [
+    {
+      "pairs": 360,
+      "lod_faster": 356,
+      "median_ratio": 0.52733,
+      "lod_ms": {
+        "median": 0.6047,
+        "p95": 0.796
+      },
+      "full_ms": {
+        "median": 1.1438,
+        "p95": 1.5331
+      }
+    },
+    {
+      "pairs": 360,
+      "lod_faster": 350,
+      "median_ratio": 0.5327,
+      "lod_ms": {
+        "median": 0.6041,
+        "p95": 0.6775
+      },
+      "full_ms": {
+        "median": 1.1318,
+        "p95": 1.2636
+      }
+    },
+    {
+      "pairs": 360,
+      "lod_faster": 355,
+      "median_ratio": 0.53302,
+      "lod_ms": {
+        "median": 0.6041,
+        "p95": 0.6661
+      },
+      "full_ms": {
+        "median": 1.136,
+        "p95": 1.2639
+      }
+    }
+  ],
+  "pairs": 1080,
+  "lod_faster": 1061
+}

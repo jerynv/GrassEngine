@@ -1,0 +1,25 @@
+{
+  "name": "com.grassengine.grass",
+  "version": "0.3.1",
+  "displayName": "Grass Engine",
+  "unity": "6000.0",
+  "description": "Seeded river valleys with seasonal trees, shrubs, rocky banks and GPU-culled geometric grass for Unity 6 desktop URP.",
+  "dependencies": {
+    "com.unity.render-pipelines.universal": "17.0.3",
+    "com.unity.modules.physics": "1.0.0",
+    "com.unity.modules.terrain": "1.0.0",
+    "com.unity.modules.terrainphysics": "1.0.0"
+  },
+  "samples": [
+    {
+      "displayName": "River Valley",
+      "description": "Add River Valley Demo to an empty GameObject, press Play, and fly through a seeded landscape. Press T to follow the river.",
+      "path": "Samples~/RiverValley"
+    },
+    {
+      "displayName": "Rolling Meadow",
+      "description": "Attach Meadow Demo to an empty GameObject in a new URP scene, then press Play.",
+      "path": "Samples~/Meadow"
+    }
+  ]
+}
