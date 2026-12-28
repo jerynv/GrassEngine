@@ -30,6 +30,13 @@ int main(int argc,char** argv)
             assert(first > -.110+.002 && first < .102-.002);
             assert(second > -.044+.002 && second < .045-.002);
             assert(third > -.030+.002 && third < .027-.002);
+
+            // The Unity bank adds two independent offsets to the cloud top.
+            // Their sum cannot exceed .87 km, even at unrelated coordinates.
+            const double billow=1.4*cell+.54*(slice[i]/255.-.47);
+            const double ragged=.45*cell;
+            assert(billow < .668-.005);
+            assert(ragged > -.192+.002 && ragged < .202-.002);
         }
     }
     assert(asset.peek()==std::char_traits<char>::eof());

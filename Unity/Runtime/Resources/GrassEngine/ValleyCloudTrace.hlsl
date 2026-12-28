@@ -166,16 +166,23 @@ float4 TraceFormation(float3 eye, float3 rd, float jitter)
 float CloudBankDensity(float3 p)
 {
     float4 broad = CloudNoise(p * float3(.061, .012, .061));
+    // The remaining two taps can raise the top by at most .87 km. Both
+    // the view and sun density curves vanish below -.13.
+    float top = 2.24 + (broad.r - .515) * 4.35;
+    if (top + .87 <= p.y - .13) return -.13;
     float4 billow = CloudNoise(p * .152 + .055 * (broad.gbr - .5));
+    float base = p.y - 2.16 + .21 * Cell(billow);
+    top += 1.4 * Cell(billow);
+    top += .54 * (billow.r - .47);
+    if (top + .202 <= p.y - .13 || base <= -.13) return -.13;
+    if (top - .192 >= p.y + .29 && base >= .29) return .29;
     float4 ragged = CloudNoise(p * .431 + .046 * (billow.rag - .5));
-    float ceiling = 2.24 + (broad.r - .515) * 4.35 + 1.4 * Cell(billow) +
-        .54 * (billow.r - .47) + .45 * Cell(ragged);
-    return min(p.y - 2.16 + .21 * Cell(billow), ceiling - p.y);
+    return min(base, top + .45 * Cell(ragged) - p.y);
 }
 
 float4 CloudBank(float3 rd)
 {
-    if (Blanket() || Kind() == 4 || rd.y <= .04 || rd.y > .6) return 0;
+    if (Blanket() || Kind() == 4 || rd.y <= .065 || rd.y >= .59) return 0;
     float start = max(7, 1.92 / rd.y);
     float end = min(30, 4.6 / rd.y);
     if (end <= start) return 0;
