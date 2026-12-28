@@ -6,6 +6,6 @@ public class GrassEngineEditor : ModuleRules
     {
         PCHUsage = PCHUsageMode.NoPCHs;
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "GrassEngine" });
-        PrivateDependencyModuleNames.AddRange(new[] { "AssetRegistry", "MeshDescription", "StaticMeshDescription", "UnrealEd" });
+        PrivateDependencyModuleNames.AddRange(new[] { "AssetRegistry", "ImageCore", "MeshDescription", "StaticMeshDescription", "UnrealEd" });
     }
 }

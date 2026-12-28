@@ -1,5 +1,7 @@
 """Build the distributed meshes, materials and example level in the Meadow project."""
 from pathlib import Path
+import json
+import os
 import time
 import unreal as u
 
@@ -237,6 +239,14 @@ def mask_material(name, value):
 
 
 
+def stone_contacts(g, base, xy, grain):
+    area = g.vector('StoneArea',0,0,0,0)
+    shade = g.node(u.MaterialExpressionTextureObjectParameter, texture=grain, parameter_name='StoneShade',
+                   sampler_type=u.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    return g.custom('StoneContacts.hlsl',Base=base,LocalXY=xy,Area=area,Period=(area,'A'),Shade=shade,
+                    Eye=g.node(u.MaterialExpressionCameraPositionWS),Pos=g.node(u.MaterialExpressionWorldPosition))
+
+
 def floodplain(grain, bed, crag):
     g = Graph('/GrassEngine/Valley', 'M_Floodplain')
     density = g.node(u.MaterialExpressionVertexColor)
@@ -246,7 +256,7 @@ def floodplain(grain, bed, crag):
                       Crowns=density, Altitude=g.scalar('SnowLine',174), Ranges=g.scalar('Montane',0),
                       Year=g.scalar('Season'), Eye=g.node(u.MaterialExpressionCameraPositionWS),
                       Pos=g.node(u.MaterialExpressionWorldPosition))
-    g.connect(g.mask(packed, 'rgb'), prop.MP_BASE_COLOR)
+    g.connect(stone_contacts(g,g.mask(packed,'rgb'),g.texcoord(0),grain),prop.MP_BASE_COLOR)
     bump = g.custom("""
         float2 p = GroundUV*100.0;
         float2 dx = ddx(p), dy = ddy(p);
@@ -302,13 +312,122 @@ def timber_material(pines):
     g.mat.set_editor_property('blend_mode',u.BlendMode.BLEND_MASKED)
     g.mat.set_editor_property('opacity_mask_clip_value',.34)
     stand = g.custom('Timberline.hlsl',out=4, UV=g.texcoord(0),Data=g.texcoord(1),
-                     Pines=g.texture(pines),Year=g.scalar('Season'))
+                     Pines=g.texture(pines),Year=g.scalar('Season'), End=g.scalar('TimberEnd',0),
+                     Eye=g.node(u.MaterialExpressionCameraPositionWS),Pos=g.node(u.MaterialExpressionWorldPosition))
     g.connect(g.mask(stand,'rgb'),prop.MP_BASE_COLOR)
     g.connect(g.mask(stand,'a'),prop.MP_OPACITY_MASK)
     g.connect(g.custom('return float3(0,0,Side);',Side=g.node(u.MaterialExpressionTwoSidedSign)),prop.MP_NORMAL)
     g.connect(g.constant(.93),prop.MP_ROUGHNESS)
     g.connect(g.constant(.08),prop.MP_SPECULAR)
     return g.finish()
+
+
+def tussock_material():
+    g = Graph('/GrassEngine/Valley','M_Tussock')
+    g.mat.set_editor_property('used_with_instanced_static_meshes',True)
+    g.mat.set_editor_property('two_sided',True)
+    g.mat.set_editor_property('shading_model',u.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    uv,leaf=g.texcoord(0),g.texcoord(1)
+    dry=g.node(u.MaterialExpressionPerInstanceCustomData,data_index=0,const_default_value=.5)
+    tint=g.custom('BladeColor.hlsl',BladeUV=uv,Leaf=leaf,Shape=g.texcoord(2),Dry=dry)
+    tint=g.custom('Sedge.hlsl',Pigment=tint,Leaf=leaf,BladeUV=uv,Dry=dry,Year=g.scalar('Season'))
+    pigment=g.interp(g.custom('return Tint*(.65+.21*Leaf.y);',Tint=tint,Leaf=leaf))
+    g.connect(pigment,prop.MP_BASE_COLOR)
+    g.connect(g.custom('return C*float3(.41,.48,.32);',C=pigment),prop.MP_SUBSURFACE_COLOR)
+    g.connect(g.constant(.84),prop.MP_ROUGHNESS)
+    g.connect(g.constant(.16),prop.MP_SPECULAR)
+    g.connect(g.custom('return float3(0,0,F);',F=g.node(u.MaterialExpressionTwoSidedSign)),prop.MP_NORMAL)
+    lift=g.custom("""
+        float3 toRoot=TransformLocalVectorToWorld(Parameters,-GetPositionInstanceSpace(Parameters));
+        float d=distance(Eye,Pos+toRoot)*.01;
+        float start=smoothstep(14+6*Dry,37+11*Leaf.y,d);
+        float end=smoothstep(.02+.16*Leaf.x,.72+.22*Dry,Fade);
+        return toRoot*(1-start*end);
+        """, Eye=g.node(u.MaterialExpressionCameraPositionWS), Pos=g.node(u.MaterialExpressionWorldPosition),
+        Fade=g.node(u.MaterialExpressionPerInstanceFadeAmount), Dry=dry, Leaf=leaf)
+    g.connect(lift,prop.MP_WORLD_POSITION_OFFSET)
+    return g.finish()
+
+
+def fell_assets(grain, bed):
+    shoots = u.load_asset('/GrassEngine/Valley/T_Shoots')
+    tree_material('M_FellCrown',grain,shoots)
+    tree_material('M_FellNeedles',grain,shoots)
+    tree_material('M_FellBark',grain,shoots)
+    herb_material('M_FellHerb')
+    river_material(grain,loch=True)
+    tuft = save(baker.bake_tussock(tussock_material()))
+    assert baker.triangles(tuft,0)==20
+    folder = '/GrassEngine/Valley'
+    source = os.environ.get('GRASS_FELL_TILES')
+    maps = {}
+    for family, group in json.loads((sources/'HighlandTiles.json').read_text()).items():
+        for detail, channels in enumerate([('Diffuse','Displacement'), ('nor_dx','arm')]):
+            if channels[0] not in group:
+                continue
+            name = family + ('N' if detail else '')
+            target = 'T_Fell'+name
+            if source:
+                paths = [str(Path(source)/group[ch]['file']) for ch in channels]
+                maps[name] = save(baker.bake_fell_tile(target,*paths,bool(detail)))
+            else:
+                maps[name] = u.load_asset(folder+'/'+target)
+            assert maps[name], target
+
+    def finish(g, node, ground=False):
+        pins = []
+        for label, size in [('Micro',3),('Rough',1)]:
+            pin = u.CustomOutput()
+            pin.set_editor_property('output_name',label)
+            pin.set_editor_property('output_type',getattr(u.CustomMaterialOutputType,f'CMOT_FLOAT{size}'))
+            pins.append(pin)
+        node.set_editor_property('additional_outputs',pins)
+        colour = stone_contacts(g,node,g.texcoord(0),grain) if ground else node
+        g.connect(colour,prop.MP_BASE_COLOR)
+        g.connect(node,prop.MP_NORMAL,'Micro')
+        g.connect(node,prop.MP_ROUGHNESS,'Rough')
+        g.connect(g.constant(.13),prop.MP_SPECULAR)
+        return g.finish()
+
+    g = Graph(folder,'M_FellGround')
+    colour = g.node(u.MaterialExpressionVertexColor)
+    local = g.node(u.MaterialExpressionTransformPosition,
+                   transform_source_type=u.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_TRANSLATED_WORLD,
+                   transform_type=u.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL)
+    relative = g.node(u.MaterialExpressionWorldPosition,
+                      world_position_shader_offset=u.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
+    assert lib.connect_material_expressions(relative,'',local,'')
+    ground = g.custom('Highlands.hlsl', LocalCm=local, GroundUV=g.texcoord(0), Bank=g.texcoord(1),
+                      Slope=g.texcoord(2), Cover=g.texcoord(3), Habitat=colour, Litter=(colour,'A'),
+                      GrassEnd=g.scalar('GrassEndMetres',58),
+                      Year=g.scalar('Season'), Eye=g.node(u.MaterialExpressionCameraPositionWS),
+                      Pos=g.node(u.MaterialExpressionWorldPosition), Bed=g.texture(bed), Grain=g.texture(grain),
+                      **{name:g.texture(tile) for name,tile in maps.items()})
+    finish(g,ground,ground=True)
+    g = Graph(folder,'M_FellRock')
+    g.mat.set_editor_property('used_with_instanced_static_meshes',True)
+    g.mat.set_editor_property('dithered_lod_transition',True)
+    g.mat.set_editor_property('tangent_space_normal',False)
+    position = g.node(u.MaterialExpressionWorldPosition)
+    above = g.binary(u.MaterialExpressionSubtract,position,g.node(u.MaterialExpressionActorPositionWS))
+    footing = g.interp(g.custom('return .01*GetPositionInstanceSpace(Parameters).z;',out=1))
+    rock = g.custom('FellRock.hlsl', WorldCm=position, Above=above, Footing=footing,
+                    SnowLine=g.scalar('SnowLine',1830), InvHeightScale=g.scalar('InvHeightScale',1),
+                    Outer=g.interp(g.node(u.MaterialExpressionVertexNormalWS)), Face=g.texcoord(1),
+                    Top=g.texcoord(2), Year=g.scalar('Season'), Grain=g.texture(grain),
+                    Slate=g.texture(maps['Slate']),SlateN=g.texture(maps['SlateN']),
+                    Strata=g.texture(maps['Strata']),StrataN=g.texture(maps['StrataN']))
+    g.connect(g.custom("""
+        float scale=smoothstep(.018,.76,Fade);
+        float3 offset=TransformLocalVectorToWorld(Parameters,-GetPositionInstanceSpace(Parameters));
+        return (1-scale)*offset;
+        """,Fade=g.node(u.MaterialExpressionPerInstanceFadeAmount)),prop.MP_WORLD_POSITION_OFFSET)
+    stone = finish(g,rock)
+    for slot in range(12):
+        mesh = save(baker.bake_fell_rock(slot,stone))
+        counts = [baker.triangles(mesh,i) for i in range(3)]
+        assert counts[0]>counts[1]>=counts[2]>0, (slot, counts)
+        u.log(f'HIGHLANDS_ROCK {slot} {counts}')
 
 
 def mountain_material(grain, crag):
@@ -331,20 +450,26 @@ def mountain_material(grain, crag):
                        Diagonal=diagonal, SW=(diagonal,'A'),
                        Crag=g.texture(crag), Grain=g.texture(grain), Year=g.scalar('Season'),
                        SnowLine=g.scalar('SnowLine',1830), TreeLine=g.scalar('TreeLine',1060),
-                       Sandstone=g.scalar('Sandstone',0))
+                       Sandstone=g.scalar('Sandstone',0),
+                       Eye=g.node(u.MaterialExpressionCameraPositionWS),Pos=g.node(u.MaterialExpressionWorldPosition),
+                       Slab=g.texture(u.load_asset('/GrassEngine/Valley/T_FellSlate')),
+                       SlabN=g.texture(u.load_asset('/GrassEngine/Valley/T_FellSlateN')),
+                       Chips=g.texture(u.load_asset('/GrassEngine/Valley/T_FellShingle')),
+                       ChipsN=g.texture(u.load_asset('/GrassEngine/Valley/T_FellShingleN')))
     normal = u.CustomOutput()
     normal.set_editor_property('output_name','Tangent')
     normal.set_editor_property('output_type',u.CustomMaterialOutputType.CMOT_FLOAT3)
     surface.set_editor_property('additional_outputs',[normal])
-    g.connect(surface,prop.MP_BASE_COLOR)
+    xy = g.custom('return Position.xy*.01;',out=2,Position=local)
+    g.connect(stone_contacts(g,surface,xy,grain),prop.MP_BASE_COLOR)
     g.connect(surface,prop.MP_NORMAL,'Tangent')
     g.connect(g.constant(.86),prop.MP_ROUGHNESS)
     g.connect(g.constant(.16),prop.MP_SPECULAR)
     return g.finish()
 
 
-def river_material(grain):
-    g = Graph('/GrassEngine/Valley', 'M_River')
+def river_material(grain,loch=False):
+    g = Graph('/GrassEngine/Valley','M_FellWater' if loch else 'M_River')
     g.mat.set_editor_property('shading_model', u.MaterialShadingModel.MSM_SINGLE_LAYER_WATER)
     g.mat.set_editor_property('tangent_space_normal', False)
     water = g.node(u.MaterialExpressionSingleLayerWaterMaterialOutput)
@@ -354,14 +479,23 @@ def river_material(grain):
     time = g.custom('return Speed*T;',out=1,Speed=g.scalar('Speed'),T=g.node(u.MaterialExpressionTime))
     inputs = dict(RiverUV=g.texcoord(0), Depth=g.texcoord(1), FlowXY=g.texcoord(2),
                   Shade=g.texcoord(3), Grain=g.texture(grain), Seconds=time)
-    normals = g.custom('Current.hlsl', **inputs, Pos=g.node(u.MaterialExpressionWorldPosition),
-                       Eye=g.node(u.MaterialExpressionCameraPositionWS))
-    foam = g.custom('Spindrift.hlsl', out=1, **inputs)
+    view = dict(Pos=g.node(u.MaterialExpressionWorldPosition),Eye=g.node(u.MaterialExpressionCameraPositionWS))
+    if loch:
+        waves = g.custom('Loch.hlsl',out=4,**view,RiverUV=inputs['RiverUV'],Depth=inputs['Depth'],
+                         Grain=inputs['Grain'],Seconds=time,Breeze=g.vector('Breeze',.9524,.3048,1,1))
+        normals = g.mask(waves,'rgb')
+        roughness = g.mask(waves,'a')
+        foam = g.custom('return .017+.21*(1-smoothstep(.02,.143,abs(Depth.x-.08)))*saturate(.61+8*N.x);',
+                        out=1,Depth=inputs['Depth'],N=normals)
+    else:
+        normals = g.custom('Current.hlsl',**inputs,**view)
+        foam = g.custom('Spindrift.hlsl',out=1,**inputs)
+        roughness = g.custom('return .097+.42*Foam;',out=1,Foam=foam)
     g.connect(normals, prop.MP_NORMAL)
     g.connect(foam, prop.MP_OPACITY)
     g.connect(g.custom('return lerp(float3(.043,.083,.064),float3(.8,.88,.9),saturate(Foam*3));',Foam=foam),
               prop.MP_BASE_COLOR)
-    g.connect(g.custom('return .097+.42*Foam;',out=1,Foam=foam),prop.MP_ROUGHNESS)
+    g.connect(roughness,prop.MP_ROUGHNESS)
     g.connect(g.constant(.27),prop.MP_SPECULAR)
     behind = g.custom("""
         float2 p = RiverUV + N.xy*.26;
@@ -377,8 +511,8 @@ def river_material(grain):
     return g.finish()
 
 
-def herb_material():
-    g = Graph('/GrassEngine/Valley', 'M_Herb')
+def herb_material(name='M_Herb'):
+    g = Graph('/GrassEngine/Valley', name)
     g.mat.set_editor_property('two_sided', True)
     g.mat.set_editor_property('shading_model', u.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
     g.mat.set_editor_property('used_with_instanced_static_meshes', True)
@@ -386,6 +520,14 @@ def herb_material():
     seed = g.node(u.MaterialExpressionPerInstanceCustomData, data_index=0, const_default_value=.6)
     part, leaf, flex, family = [g.texcoord(i) for i in range(4)]
     tint = g.custom('Herb.hlsl', Part=part,Leaf=leaf,Family=family,Year=g.scalar('Season'),Seed=seed)
+    if name=='M_FellHerb':
+        tint = g.custom("""
+           float bracken = saturate(1-abs(Family.x-20));
+           float mature = saturate((Year-.24)*1.31) * saturate(3-Year);
+           float3 leaf = lerp(float3(.061,.031,.010),float3(.316,.122,.028),saturate(.72*Pin.x+.31*Tint));
+           leaf *= (.26+.89*Pin.y)*(.63+.63*Tint);
+           return lerp(C,leaf,bracken*mature*(.68+.31*Tint));
+           """, C=tint, Year=g.scalar('Season'), Family=family, Pin=leaf, Tint=seed)
     color = g.interp(tint)
     g.connect(color,prop.MP_BASE_COLOR)
     g.connect(g.custom('return C*float3(.5,.55,.46);', C=color),prop.MP_SUBSURFACE_COLOR)
@@ -409,7 +551,7 @@ def herb_material():
 
 def tree_material(name, grain, atlas):
     g = Graph('/GrassEngine/Valley', name)
-    crown = name=='M_Crown'
+    crown = name in ('M_Crown','M_FellCrown','M_FellNeedles')
     rock = name=='M_Granite'
     g.mat.set_editor_property('used_with_instanced_static_meshes', True)
     g.mat.set_editor_property('dithered_lod_transition', True)
@@ -431,6 +573,18 @@ def tree_material(name, grain, atlas):
         surface = g.custom('return Texture2DSample(Grain,GrainSampler,UV*float2(6.4,8.3)+Life.x*.47);',
                            out=4,Grain=g.texture(grain),UV=bark,Life=life)
         color = g.custom('Crown.hlsl',Leaf=leaf,Atlas=texture,Life=life,Family=family,Year=year,Surface=surface)
+        if name=='M_FellCrown':
+            color = g.custom("""
+                float lit = saturate(.61*Leaf.y+.32*Atlas.r+.45*Life.x-.44);
+                float3 c = C*lerp(float3(.14,.163,.17),float3(.48,.54,.49),lit);
+                return lerp(c,C,saturate(Year-2));
+                """, C=color, Leaf=leaf, Life=life, Atlas=texture, Year=year)
+        elif name=='M_FellNeedles':
+            color = g.custom("""
+                float occlusion = saturate(.74*Leaf.y+.4*Atlas.r+.34*Life.x-.39);
+                float3 tint = lerp(float3(.29,.31,.31),float3(.78,.72,.64),occlusion);
+                return lerp(C*tint,C,saturate(Year-2));
+                """, C=color, Leaf=leaf, Life=life, Atlas=texture, Year=year)
         mask = g.custom('LeafMask.hlsl',out=1,Alpha=(texture,'A'),Twig=(texture,'G'),Pigment=(texture,'B'),Flex=flex,Life=life,Family=family,Year=year)
         g.connect(mask,prop.MP_OPACITY_MASK)
         g.connect(g.custom('return Color*float3(.39,.43,.33);',Color=color),prop.MP_SUBSURFACE_COLOR)
@@ -458,6 +612,12 @@ def tree_material(name, grain, atlas):
         offset = g.custom('TwigMotion.hlsl', Pos=pos, Eye=g.node(u.MaterialExpressionCameraPositionWS),
                           Flex=flex, Seed=variation, Family=family, Seconds=g.node(u.MaterialExpressionTime),
                           Flow=wind, Rate=(wind,'A'))
+        if name in ('M_FellNeedles','M_FellBark'):
+            offset = g.custom("""
+                float scale = smoothstep(.01,.82,Fade);
+                float3 rootOffset = TransformLocalVectorToWorld(Parameters,-GetPositionInstanceSpace(Parameters));
+                return lerp(rootOffset,Motion,scale);
+                """, Motion=offset,Fade=g.node(u.MaterialExpressionPerInstanceFadeAmount))
         g.connect(offset,prop.MP_WORLD_POSITION_OFFSET)
     g.connect(color,prop.MP_BASE_COLOR)
     g.connect(g.constant(.79 if crown else .82),prop.MP_ROUGHNESS)
@@ -470,6 +630,7 @@ def valley(spawn, meadow, fescue, bed):
     atlas = save(baker.bake_atlas())
     grain = save(baker.bake_minerals())
     crag = save(baker.bake_crag_tile())
+    fell_assets(grain,bed)
     materials = dict(soil=floodplain(grain,bed,crag),water=river_material(grain),material=blade_material(True))
     wood, crown, stone = [tree_material(name,grain,atlas) for name in ('M_Bark','M_Crown','M_Granite')]
     herbs = herb_material()
@@ -575,7 +736,15 @@ def build():
     u.log('GRASS_BAKE_PASS')
 
 
-if '-CloudBake' in u.SystemLibrary.get_command_line():
+if '-HighlandsBake' in u.SystemLibrary.get_command_line():
+    fell_assets(u.load_asset('/GrassEngine/Valley/T_Minerals'),u.load_asset('/GrassEngine/Valley/T_GrassBed'))
+    grain = u.load_asset('/GrassEngine/Valley/T_Minerals')
+    crag = u.load_asset('/GrassEngine/Valley/T_Crag')
+    floodplain(grain,u.load_asset('/GrassEngine/Valley/T_GrassBed'),crag)
+    mountain_material(grain,crag)
+    timber_material(u.load_asset('/GrassEngine/Valley/T_Pines'))
+    u.log('HIGHLANDS_BAKE_PASS')
+elif '-CloudBake' in u.SystemLibrary.get_command_line():
     cloud_assets()
     u.log('CLOUD_BAKE_PASS')
 elif '-MountainBake' in u.SystemLibrary.get_command_line():

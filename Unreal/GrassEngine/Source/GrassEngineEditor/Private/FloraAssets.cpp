@@ -1,4 +1,7 @@
 #include "GrassAssetBuilder.h"
+#include "ImageUtils.h"
+#include "FellRock.h"
+#include "ImageCore.h"
 #include "FloraModel.h"
 #include "Minerals.h"
 #include "GrassTile.h"
@@ -10,6 +13,7 @@
 #include "HerbModel.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Engine/StaticMesh.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "Engine/StaticMeshSourceData.h"
 #include "Engine/Texture2D.h"
 #include "Engine/VolumeTexture.h"
@@ -144,6 +148,30 @@ UTexture2D* UGrassAssetBuilder::BakeGrassTile()
     return BakeMasks(TEXT("T_GrassBed"),GrassTile::Size,GrassTile::bake);
 }
 
+UTexture2D* UGrassAssetBuilder::BakeFellTile(const FString& Name,const FString& Colour,const FString& Mask,bool Detail)
+{
+    if(!Name.StartsWith(TEXT("T_Fell")) || !FName::IsValidXName(Name,INVALID_OBJECTNAME_CHARACTERS)) return nullptr;
+    FImage A,B;
+    if(!FImageUtils::LoadImage(*Colour,A) || !FImageUtils::LoadImage(*Mask,B) ||
+       A.SizeX!=B.SizeX || A.SizeY!=B.SizeY || A.NumSlices!=1 || B.NumSlices!=1) return nullptr;
+    A.ChangeFormat(ERawImageFormat::BGRA8,A.GammaSpace);
+    B.ChangeFormat(ERawImageFormat::BGRA8,B.GammaSpace);
+    const auto Primary=A.AsBGRA8(),Aux=B.AsBGRA8();
+    for(int64 I=0;I<Primary.Num();++I)
+    {
+        if(Detail) Primary[I].B=Aux[I].R;
+        Primary[I].A=Detail?Aux[I].G:Aux[I].R;
+    }
+    auto* Tile=SpecimenAssets::Asset<UTexture2D>(Name);
+    Tile->Source.Init(A.SizeX,A.SizeY,1,1,TSF_BGRA8,A.RawData.GetData());
+    Tile->SRGB=false;
+    Tile->CompressionSettings=TC_Masks;
+    Tile->MipGenSettings=TMGS_SimpleAverage;
+    Tile->PostEditChange();
+    Tile->MarkPackageDirty();
+    return Tile;
+}
+
 UTexture2D* UGrassAssetBuilder::BakeCragTile()
 {
     return BakeMasks(TEXT("T_Crag"),CragTile::Size,CragTile::bake);
@@ -217,6 +245,100 @@ UTexture2D* UGrassAssetBuilder::BakeAtlas()
     return Tex;
 }
 
+static FStaticMeshSourceModel& MeshLevel(UStaticMesh* Mesh,int Level)
+{
+    auto& Model=Mesh->GetSourceModel(Level);
+    Model.BuildSettings.bRecomputeNormals=false;
+    Model.BuildSettings.bRecomputeTangents=false;
+    Model.BuildSettings.bGenerateLightmapUVs=false;
+    Model.BuildSettings.bBuildReversedIndexBuffer=false;
+    Model.BuildSettings.bUseFullPrecisionUVs=true;
+    Model.BuildSettings.DistanceFieldResolutionScale=0.f;
+    Model.ReductionSettings.BaseLODModel=Level;
+    Model.ReductionSettings.PercentTriangles=1.f;
+    Model.ReductionSettings.PercentVertices=1.f;
+    return Model;
+}
+
+static void CommitLevel(UStaticMesh* Mesh,int Level,FMeshDescription&& Data)
+{
+    Mesh->CreateMeshDescription(Level,MoveTemp(Data));
+    UStaticMesh::FCommitMeshDescriptionParams Commit;
+    Commit.bUseHashAsGuid=true;
+    Mesh->CommitMeshDescription(Level,Commit);
+}
+
+static UStaticMesh* FinishMesh(UStaticMesh* Mesh,bool Solid=false)
+{
+    Mesh->CreateBodySetup();
+    if(Solid) Mesh->GetBodySetup()->CollisionTraceFlag=CTF_UseComplexAsSimple;
+    Mesh->Build(true);
+    FStaticMeshCompilingManager::Get().FinishCompilation({Mesh});
+    Mesh->MarkPackageDirty();
+    return Mesh;
+}
+
+// One opaque triangle per spray. At grazing angles the silhouette
+// survives several mips beyond the last individual blades.
+UStaticMesh* UGrassAssetBuilder::BakeTussock(UMaterialInterface* Surface)
+{
+    using namespace GrassModel;
+    if(!Surface) return nullptr;
+    auto* Mesh=SpecimenAssets::Asset<UStaticMesh>(TEXT("SM_Tussock"));
+    Mesh->GetStaticMaterials().Reset();
+    Mesh->AddMaterial(Surface);
+    Mesh->SetNumSourceModels(1);
+    Mesh->SetLightMapCoordinateIndex(0);
+    Mesh->GetNaniteSettings().bEnabled=false;
+    MeshLevel(Mesh,0).ScreenSize.Default=1;
+    FMeshDescription Data;
+    SpecimenAssets::FBuilder Builder(Data,Mesh,0);
+    for(int Blade=0;Blade<20;++Blade)
+    {
+        auto Rand=[Blade](int I){return random01(hash(Blade+5179u),I);};
+        const float Angle=2.39996f*Blade;
+        const Vec F{std::cos(Angle),std::sin(Angle),0};
+        const Vec T{-F.y,F.x,0};
+        const float R=std::sqrt((Blade+.5f)/20.f);
+        const float Tint=Rand(0);
+        const Vec Root=F*(R*(51+19*Rand(1)))+Up*(-3.3f);
+        const Vec End=Root+F*(9+21*R)+Up*((36+30*Rand(2))*(1-.35f*R));
+        const Vec N=(Up+F*(.32f+.61f*R)).unit();
+        const Vec Width=T*(4.2f+3.3f*Rand(3));
+        const int A=Builder.Add({Root-Width,N,T,0,0,Tint,R,0,0});
+        const int B=Builder.Add({Root+Width,N,T,1,0,Tint,R,0,0});
+        const int C=Builder.Add({End,N,T,.5f,1,Tint,R,0,0});
+        Builder.Face(A,B,C,false);
+    }
+    CommitLevel(Mesh,0,MoveTemp(Data));
+    return FinishMesh(Mesh);
+}
+
+UStaticMesh* UGrassAssetBuilder::BakeFellRock(int32 Slot,UMaterialInterface* Surface)
+{
+    if(Slot<0 || Slot>=FellRock::Slots || !Surface) return nullptr;
+    auto* Mesh=SpecimenAssets::Asset<UStaticMesh>(FString::Printf(TEXT("SM_Fell_%02d"),Slot));
+    Mesh->GetStaticMaterials().Reset();
+    Mesh->AddMaterial(Surface);
+    Mesh->SetNumSourceModels(FellRock::Levels);
+    Mesh->SetAutoComputeLODScreenSize(false);
+    Mesh->SetLightMapCoordinateIndex(0);
+    Mesh->GetNaniteSettings().bEnabled=false;
+    for(int Level=0;Level<FellRock::Levels;++Level)
+    {
+        auto& Model=MeshLevel(Mesh,Level);
+        Model.ScreenSize.Default=Level==0?1.f:Level==1?.18f:.044f;
+        FMeshDescription Data;
+        SpecimenAssets::FBuilder Builder(Data,Mesh,Slot);
+        FellRock::build(Slot,Level,[&](const FellRock::Vertex& V)
+        {
+            return Builder.Add({V.p*100.f,V.normal,V.tangent,V.u,V.v,V.tint,V.ambient,V.lichen,V.up});
+        },[&](int A,int B,int C){ Builder.Face(A,B,C,false); });
+        CommitLevel(Mesh,Level,MoveTemp(Data));
+    }
+    return FinishMesh(Mesh,true);
+}
+
 UStaticMesh* UGrassAssetBuilder::BakeSpecimen(int32 Slot,UMaterialInterface* Bark,UMaterialInterface* Leaves,UMaterialInterface* Granite,UMaterialInterface* Herb)
 {
     if(Slot<0 || Slot>=Valley::MeshSlots || !Bark || !Leaves || !Granite || !Herb) return nullptr;
@@ -236,16 +358,7 @@ UStaticMesh* UGrassAssetBuilder::BakeSpecimen(int32 Slot,UMaterialInterface* Bar
     Mesh->GetNaniteSettings().bEnabled=false;
     for(int Level=0;Level<3;++Level)
     {
-        auto& Model=Mesh->GetSourceModel(Level);
-        Model.BuildSettings.bRecomputeNormals=false;
-        Model.BuildSettings.bRecomputeTangents=false;
-        Model.BuildSettings.bGenerateLightmapUVs=false;
-        Model.BuildSettings.bBuildReversedIndexBuffer=false;
-        Model.BuildSettings.bUseFullPrecisionUVs=true;
-        Model.BuildSettings.DistanceFieldResolutionScale=0.f;
-        Model.ReductionSettings.BaseLODModel=Level;
-        Model.ReductionSettings.PercentTriangles=1.f;
-        Model.ReductionSettings.PercentVertices=1.f;
+        auto& Model=MeshLevel(Mesh,Level);
         Model.ScreenSize.Default=Level==0?1.f:Level==1?(Rock||Small?.17f:.46f):(Rock||Small?.048f:.19f);
         FMeshDescription Data;
         SpecimenAssets::FBuilder Builder(Data,Mesh,Family);
@@ -256,19 +369,12 @@ UStaticMesh* UGrassAssetBuilder::BakeSpecimen(int32 Slot,UMaterialInterface* Bar
         else if (Dead) Flora::buildDead(Flora::Species(Family),Seed,Level,Add,Face);
         else Flora::build(Flora::Species(Family),Seed,Level,Add,Face,
                           Valley::shrub(Family)?Flora::Form::Full:Flora::Form(Slot%Valley::Variants));
-        Mesh->CreateMeshDescription(Level,MoveTemp(Data));
-        UStaticMesh::FCommitMeshDescriptionParams Commit;
-        Commit.bUseHashAsGuid=true;
-        Mesh->CommitMeshDescription(Level,Commit);
+        CommitLevel(Mesh,Level,MoveTemp(Data));
     }
     if (!Rock && !Dead)
     {
         Mesh->SetPositiveBoundsExtension(FVector(Small?12:32));
         Mesh->SetNegativeBoundsExtension(FVector(Small?12:32));
     }
-    Mesh->CreateBodySetup();
-    Mesh->Build(true);
-    FStaticMeshCompilingManager::Get().FinishCompilation({Mesh});
-    Mesh->MarkPackageDirty();
-    return Mesh;
+    return FinishMesh(Mesh);
 }

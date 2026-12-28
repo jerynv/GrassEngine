@@ -1,0 +1,124 @@
+{
+  "Slate": {
+    "Diffuse": {
+      "file": "rock_face_04-Diffuse-2k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face_04/rock_face_04_diff_2k.jpg",
+      "sha256": "297035d0c9c92ae8d8e17952ca527105916e06bb3160adfa4ceaa2689750688d"
+    },
+    "Displacement": {
+      "file": "rock_face_04-Displacement-2k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face_04/rock_face_04_disp_2k.jpg",
+      "sha256": "b2b9aecb368a44f5e2fc72c72ef020bff7886229e573d748d0f891768b00ca9a"
+    },
+    "nor_dx": {
+      "file": "rock_face_04-nor_dx-2k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face_04/rock_face_04_nor_dx_2k.jpg",
+      "sha256": "fd9fcb6c04e6d19755ea0fca58955e638121998a03670011ae06d0f147e1262d"
+    },
+    "arm": {
+      "file": "rock_face_04-arm-2k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face_04/rock_face_04_arm_2k.jpg",
+      "sha256": "37698fe51b60a59e36a8c8ff7ea679cbb150574d9da602a19985957ae00dab93"
+    }
+  },
+  "Shingle": {
+    "Diffuse": {
+      "file": "rock_ground_02-Diffuse-1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_ground_02/rock_ground_02_diff_1k.jpg",
+      "sha256": "b3ea55a57b73f89de3ee43cc37f074b3a9fb8bca7301776139be0c5469564a11"
+    },
+    "Displacement": {
+      "file": "rock_ground_02-Displacement-1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_ground_02/rock_ground_02_disp_1k.jpg",
+      "sha256": "e51cce83a9da1f3e7e4e2de344130d0d5500bb1f74196bd0bb71161647080906"
+    },
+    "nor_dx": {
+      "file": "rock_ground_02-nor_dx-1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_ground_02/rock_ground_02_nor_dx_1k.jpg",
+      "sha256": "133c6c4add91d840a938f3707bc5a6ca7993e2c03112d4c59321657e6180a829"
+    },
+    "arm": {
+      "file": "rock_ground_02-arm-1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_ground_02/rock_ground_02_arm_1k.jpg",
+      "sha256": "967ef2cf461484337464b28c800d1869fcfe6f7ae617e83427a5d9ec047db54e"
+    }
+  },
+  "Heath": {
+    "Diffuse": {
+      "file": "grass_ground-Diffuse-1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_ground/grass_ground_diff_1k.jpg",
+      "sha256": "a79cc5ed65af0f80261b39a383b64a8c5272c5144d724deb43dbc29f0e4cd19b"
+    },
+    "Displacement": {
+      "file": "grass_ground-Displacement-1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_ground/grass_ground_disp_1k.jpg",
+      "sha256": "7363f35a24809de03f965ca6afaf1786722473c5155b16548cd3f04ea25b3a95"
+    },
+    "nor_dx": {
+      "file": "grass_ground-nor_dx-1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_ground/grass_ground_nor_dx_1k.jpg",
+      "sha256": "70dccebfcaf144b08a92d352cf4367a68a4c23cdb13c9d59aa4cc8d201227f28"
+    },
+    "arm": {
+      "file": "grass_ground-arm-1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_ground/grass_ground_arm_1k.jpg",
+      "sha256": "b8c13e5972827dda6465fc98bbb8b3a0e67215bf8e864c729072fc9c1cc502ef"
+    }
+  },
+  "Scree": {
+    "Diffuse": {
+      "file": "aerial_rocks_02-Diffuse-1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_rocks_02/aerial_rocks_02_diff_1k.jpg",
+      "sha256": "708373b2af7fd07ac8de1500556006aaf904c41a99985a849cacc78874f38eac"
+    },
+    "Displacement": {
+      "file": "aerial_rocks_02-Displacement-1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_rocks_02/aerial_rocks_02_disp_1k.jpg",
+      "sha256": "f8df3ed278b28255935d90ef0927cae075445a3a761890df79d3c70b468210ef"
+    },
+    "nor_dx": {
+      "file": "aerial_rocks_02-nor_dx-1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_rocks_02/aerial_rocks_02_nor_dx_1k.jpg",
+      "sha256": "eb3ead4a3334e27aa4222276a6b9f6ace0f4de5cbfc764d10e5bf0522d53ecaf"
+    },
+    "arm": {
+      "file": "aerial_rocks_02-arm-1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_rocks_02/aerial_rocks_02_arm_1k.jpg",
+      "sha256": "de3ffa2b107d3b9144979a1f683028c74ec86823b2b8eefe16bf5bb9a655ad0c"
+    }
+  },
+  "Moor": {
+    "Diffuse": {
+      "file": "aerial_grass_rock-Diffuse-1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_diff_1k.jpg",
+      "sha256": "57b8041bfe0d0f01430e4dbaad45e7ddddf0a9fc97317f90dbc51f7b0d9e1b5d"
+    },
+    "Displacement": {
+      "file": "aerial_grass_rock-Displacement-1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_disp_1k.jpg",
+      "sha256": "c2eb4b602346c28c1641b9976704e177542cca0452d5d96900c790cb58685d46"
+    }
+  },
+  "Strata": {
+    "Diffuse": {
+      "file": "cliff_side-Diffuse-1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cliff_side/cliff_side_diff_1k.jpg",
+      "sha256": "5c6858541108fc34e5726ecf4d8d942d6301155c489e7341619260f2909570c5"
+    },
+    "Displacement": {
+      "file": "cliff_side-Displacement-1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cliff_side/cliff_side_disp_1k.jpg",
+      "sha256": "ea5b276f7ecc84e0f8052229499d0db2af56907e26a66768509047fdff3507bd"
+    },
+    "nor_dx": {
+      "file": "cliff_side-nor_dx-1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cliff_side/cliff_side_nor_dx_1k.jpg",
+      "sha256": "14a4e0295dab099700d7031f4bb444b6328e2a4380b7d54b57e61c4e073dc40b"
+    },
+    "arm": {
+      "file": "cliff_side-arm-1k.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cliff_side/cliff_side_arm_1k.jpg",
+      "sha256": "6ec77eadb99d00a0a0e68ae40b09e4cc4931941ada1114e5a4d9dd94e8a046dd"
+    }
+  }
+}

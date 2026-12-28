@@ -34,6 +34,16 @@ public:
     UFUNCTION(BlueprintCallable, Category="Grass|Authoring")
     static UTexture2D* BakeCragTile();
 
+    /** Import the source material pair as one tile. Detail packs normal XY, AO and roughness. */
+    UFUNCTION(BlueprintCallable, Category="Grass|Authoring")
+    static UTexture2D* BakeFellTile(const FString& Name, const FString& Colour, const FString& Mask, bool Detail);
+
+    UFUNCTION(BlueprintCallable, Category="Grass|Authoring")
+    static UStaticMesh* BakeFellRock(int32 Slot, UMaterialInterface* Surface);
+
+    UFUNCTION(BlueprintCallable, Category="Grass|Authoring")
+    static UStaticMesh* BakeTussock(UMaterialInterface* Surface);
+
     UFUNCTION(BlueprintCallable, Category="Grass|Authoring")
     static UTexture2D* BakePineTile();
 

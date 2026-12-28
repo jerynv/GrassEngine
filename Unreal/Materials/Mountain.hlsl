@@ -65,8 +65,39 @@ float3 land = lerp(soil,rock,max(slope,barren));
 float3 ice = lerp(float3(.374,.501,.617),float3(.81,.876,.927),smoothstep(.15,.74,ledge-.48*flow));
 float occlusion = saturate(1.06-.41*hollow+.17*exposed-.21*flow);
 float3 colour = lerp(land,ice,snow)*occlusion;
+// Human-scale stone, scree and wind crust. Pass the same local tangent
+// through to the normal output, including on steep reverse slopes.
+float d=distance(Eye,Pos)*.01;
+float detail=1-smoothstep(115,334,d);
+[branch] if(detail>0)
+{
+    float3 q=p*float3(.139,.139,-.139);
+    q.z+=dot(q.xy,float2(.13,-.053));
+    float4 cx=Texture2DSampleBias(Slab,SlabSampler,q.yz,-.62);
+    float4 cy=Texture2DSampleBias(Slab,SlabSampler,q.xz,-.62);
+    float4 cz=Texture2DSampleBias(Slab,SlabSampler,q.xy,-.62);
+    float4 mx=Texture2DSampleBias(SlabN,SlabNSampler,q.yz,-.62);
+    float4 my=Texture2DSampleBias(SlabN,SlabNSampler,q.xz,-.62);
+    float4 mz=Texture2DSampleBias(SlabN,SlabNSampler,q.xy,-.62);
+    float4 chip=Texture2DSampleBias(Chips,ChipsSampler,p.xy*.237,-.51);
+    float4 dull=Texture2DSampleBias(ChipsN,ChipsNSampler,p.xy*.237,-.51);
+    float4 clast=w.x*cx+w.y*cy+w.z*cz;
+    float3 grit=w.x*float3(0,mx.r-.5,.5-mx.g)+w.y*float3(my.r-.5,0,.5-my.g)+w.z*float3(mz.rg-.5,0);
+    float ao=dot(w,float3(mx.b,my.b,mz.b));
+    float bank=smoothstep(.58,.96,n.z+.46*(chip.a-.46));
+    float3 rubble=lerp(clast.rgb*clast.rgb*(.37+.8*ao),chip.rgb*chip.rgb*(.21+.67*dull.b),bank);
+    rubble=lerp(dot(rubble,float3(.32,.58,.1))*float3(.9,.955,1.04),rubble,.27+Sandstone*.73);
+    float stoneMask=smoothstep(.12,.85,max(slope,barren)+.53*(chip.a-.42));
+    float crust=clamp(1+.64*(chip.a-.52)+.42*(dull.b-.82),.68,1.26);
+    float crystal=saturate(.92+.41*(clast.r-.47)+.29*(chip.g-.38))*crust;
+    float frostCover=smoothstep(.08,.77,snow+.46*(.65-clast.a)+.21*(chip.a-.4));
+    float3 nearRock=lerp(soil*(.42+1.29*chip.g),rubble,stoneMask);
+    colour=lerp(colour,occlusion*lerp(nearRock,ice*crystal,frostCover),detail*.91);
+    grit=lerp(grit,float3(dull.rg-.5,0),bank);
+    face=normalize(face+detail*grit*(1.7-.87*frostCover));
+}
 colour *= (1-.27*smoothstep(.62,3.9,blocked))*lerp(float3(1,1,1),float3(.24,.31,.42),shadow);
 float3 t = normalize(float3(n.z,0,-n.x));
-float3 shadeNormal = normalize(lerp(face,n,.59*snow));
+float3 shadeNormal = normalize(lerp(face,n,(.59-.33*detail)*snow));
 Tangent = float3(dot(shadeNormal,t),dot(shadeNormal,cross(n,t)),dot(shadeNormal,n));
 return colour;

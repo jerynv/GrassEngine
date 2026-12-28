@@ -52,7 +52,7 @@ def package():
             print(output)
 
 
-def bake(mountains_only=False, clouds_only=False):
+def bake(mountains_only=False, clouds_only=False, highlands_only=False, tiles=None):
     # Loading the original plugin roots its default materials in the class default
     # object. Generate fresh packages elsewhere, then copy only verified outputs.
     OUTPUT.mkdir(parents=True, exist_ok=True)
@@ -66,11 +66,18 @@ def bake(mountains_only=False, clouds_only=False):
         shutil.copy2(PLUGIN/'GrassEngine.uplugin',plugin)
         for folder in ('Binaries','Source','Shaders'):
             shutil.copytree(PLUGIN/folder,plugin/folder)
-        if mountains_only:
+        if mountains_only or highlands_only:
             materials = plugin/'Content/Valley'
             materials.mkdir(parents=True)
-            for source in ('T_Minerals.uasset','T_GrassBed.uasset'):
+            for source in ('T_Minerals.uasset','T_GrassBed.uasset','T_Shoots.uasset','T_Crag.uasset','T_Pines.uasset'):
                 shutil.copy2(PLUGIN/'Content/Valley'/source,materials)
+        if tiles:
+            from fell_sources import sources
+            sources(tiles)
+        elif not clouds_only:
+            for src in (PLUGIN/'Content/Valley').glob('T_Fell*.uasset'):
+                (plugin/'Content/Valley').mkdir(exist_ok=True,parents=True)
+                shutil.copy2(src,plugin/'Content/Valley')
         command = [UE/'Binaries/Mac/UnrealEditor-Cmd',stage/PROJECT.name,
                    '-unattended','-NullRHI','-nosplash','-NoSound','-NoSourceControl','-GrassAssetBake',
                    '-run=pythonscript','-script='+str(ROOT/'Scripts/bake_meadow.py'),'-abslog='+str(log)]
@@ -78,7 +85,22 @@ def bake(mountains_only=False, clouds_only=False):
             command.append('-MountainBake')
         if clouds_only:
             command.append('-CloudBake')
-        subprocess.run(command,check=True,env={**os.environ,'LC_ALL':'C'})
+        if highlands_only:
+            command.append('-HighlandsBake')
+        env = {**os.environ,'LC_ALL':'C','GRASS_FELL_TILES':str(tiles.resolve()) if tiles else ''}
+        subprocess.run(command,check=True,env=env)
+        if highlands_only:
+            assert 'HIGHLANDS_BAKE_PASS' in log.read_text(errors='replace'), log
+            output = [src for src in materials.glob('*.uasset') if src.stem.startswith(
+                ('M_Fell','SM_Fell_','T_Fell')) or src.stem in ('M_Mountain','M_Timberline','M_Tussock','SM_Tussock','M_Floodplain')]
+            assert sum(src.name.startswith('T_Fell') for src in output)==11
+            assert sum(src.name.startswith('SM_Fell_') for src in output)==12
+            assert all(src.stat().st_size for src in output) and len(output)==35
+            for src in output:
+                if tiles or not src.name.startswith('T_Fell'):
+                    shutil.copy2(src,PLUGIN/'Content/Valley')
+            print(log)
+            return
         if clouds_only:
             assert 'CLOUD_BAKE_PASS' in log.read_text(errors='replace'),log
             for name in ('M_CloudLab.uasset','T_CloudCells.uasset'):
@@ -98,7 +120,7 @@ def bake(mountains_only=False, clouds_only=False):
         outputs.extend((plugin/'Content/Meadow'/name,PLUGIN/'Content/Meadow'/name)
                        for name in ('M_Blade.uasset','SM_Sward.uasset','SM_Fescue.uasset','MF_GrassCover.uasset'))
         valley = sorted((plugin/'Content/Valley').glob('*.uasset'))
-        assert len(valley)==73, [path.name for path in valley]
+        assert len([f for f in valley if not f.stem.startswith(('M_Fell','T_Fell','SM_Fell_','M_Tussock','SM_Tussock'))])==73 and len(valley)==105, [path.name for path in valley]
         outputs.extend((src,PLUGIN/'Content/Valley'/src.name) for src in valley)
         assert all(src.stat().st_size>0 for src,_ in outputs)
         for src, dst in outputs:
@@ -204,9 +226,13 @@ if __name__ == '__main__':
     subset = parser.add_mutually_exclusive_group()
     subset.add_argument('--mountains-only',action='store_true',help='Rebuild the two mountain textures and three materials')
     subset.add_argument('--clouds-only',action='store_true',help='Rebuild the cloud field texture and volume material')
+    subset.add_argument('--highlands-only',action='store_true',help='Rebuild highland materials and stone meshes')
+    parser.add_argument('--tiles',type=Path,help='Original Poly Haven maps from fell_sources.py')
     args = parser.parse_args()
     action = args.action
-    if (args.mountains_only or args.clouds_only) and action!='bake':
+    if args.tiles and (args.mountains_only or args.clouds_only or action!='bake'):
+        parser.error('Use --tiles with a full or highlands bake')
+    if (args.mountains_only or args.clouds_only or args.highlands_only) and action!='bake':
         parser.error('Asset subsets require bake')
     if args.sizes and action!='continuity':
         parser.error('Use --sizes with continuity')
@@ -221,6 +247,6 @@ if __name__ == '__main__':
     if action == 'package':
         package()
     elif action == 'bake':
-        bake(args.mountains_only, args.clouds_only)
+        bake(args.mountains_only, args.clouds_only, args.highlands_only, args.tiles)
     else:
         execute(action,args.lean,args.detail_scale,args.app,args.height,args.sizes)
