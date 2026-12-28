@@ -1,0 +1,8 @@
+Grass detail SM_Sward band 0 path HISM factor 0.000000
+Grass detail SM_Fescue band 0 path HISM factor 0.000000
+Grass detail SM_Sward band 1 path HISM factor 0.000000
+Grass detail SM_Fescue band 1 path HISM factor 0.000000
+Grass detail SM_Sward band 2 path HISM factor 0.000000
+Grass detail SM_Fescue band 2 path HISM factor 0.000000
+Grass detail SM_Sward band 3 path HISM factor 0.000000
+Grass detail SM_Fescue band 3 path HISM factor 0.000000

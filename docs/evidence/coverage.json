@@ -1,0 +1,23 @@
+{
+  "eye": {
+    "adaptive_pct": 71.137,
+    "full_pct": 71.24,
+    "difference_pp": -0.103,
+    "largest_local_drop_pp": 3.125,
+    "silhouette_iou": 0.9859
+  },
+  "hill": {
+    "adaptive_pct": 70.235,
+    "full_pct": 70.669,
+    "difference_pp": -0.434,
+    "largest_local_drop_pp": 6.025,
+    "silhouette_iou": 0.8125
+  },
+  "overhead": {
+    "adaptive_pct": 52.234,
+    "full_pct": 52.228,
+    "difference_pp": 0.005,
+    "largest_local_drop_pp": 0.35,
+    "silhouette_iou": 0.9991
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "contact_inside_mean_abs_rgb": 20.5732,
+  "contact_outside_mean_abs_rgb": 0.6897,
+  "movie": {
+    "codec_name": "h264",
+    "width": 1600,
+    "height": 900,
+    "r_frame_rate": "30/1",
+    "duration": "12.000000",
+    "nb_frames": "360",
+    "minimum_foliage_color_fraction": 0.6415,
+    "changed_frame_pairs": 359
+  }
+}

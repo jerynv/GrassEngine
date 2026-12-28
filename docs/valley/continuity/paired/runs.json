@@ -1,0 +1,1634 @@
+[
+  {
+    "seed": 1337,
+    "habitat": "Floodplain",
+    "order": 1,
+    "variant": "0.3.0",
+    "binary": "a12e71a5fa256266ee2554a6e0788058d6b9b906b48636fc5ab7210376122d6a",
+    "file": "Compare-1337-1-A/seed-1337-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.1319,
+        "p95": 12.7265
+      },
+      "game_ms": {
+        "median": 0.3992,
+        "p95": 0.4958
+      },
+      "render_ms": {
+        "median": 8.1353,
+        "p95": 12.8739
+      },
+      "gpu_ms": {
+        "median": 6.2997,
+        "p95": 7.466
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 12.2084,
+        "p95": 12.5358
+      },
+      "game_ms": {
+        "median": 0.4877,
+        "p95": 0.5335
+      },
+      "render_ms": {
+        "median": 12.2091,
+        "p95": 12.5251
+      },
+      "gpu_ms": {
+        "median": 12.1671,
+        "p95": 12.4094
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 11.6164,
+        "p95": 11.9536
+      },
+      "game_ms": {
+        "median": 0.4925,
+        "p95": 0.5341
+      },
+      "render_ms": {
+        "median": 11.6128,
+        "p95": 11.9479
+      },
+      "gpu_ms": {
+        "median": 11.5659,
+        "p95": 11.8027
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 1337,
+    "habitat": "Floodplain",
+    "order": 2,
+    "variant": "0.3.1",
+    "binary": "f911fb31022da83d4f1f831d7dfa84171bb24b27f991b3cdd144e2b33d061a74",
+    "file": "Compare-1337-2-B/seed-1337-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.2058,
+        "p95": 12.4853
+      },
+      "game_ms": {
+        "median": 0.4054,
+        "p95": 0.5186
+      },
+      "render_ms": {
+        "median": 8.2096,
+        "p95": 12.5779
+      },
+      "gpu_ms": {
+        "median": 6.3771,
+        "p95": 7.6591
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 12.5946,
+        "p95": 12.926
+      },
+      "game_ms": {
+        "median": 0.4978,
+        "p95": 0.5757
+      },
+      "render_ms": {
+        "median": 12.5921,
+        "p95": 12.9191
+      },
+      "gpu_ms": {
+        "median": 12.5693,
+        "p95": 12.7725
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 11.5439,
+        "p95": 11.8433
+      },
+      "game_ms": {
+        "median": 0.4794,
+        "p95": 0.5487
+      },
+      "render_ms": {
+        "median": 11.5446,
+        "p95": 11.8415
+      },
+      "gpu_ms": {
+        "median": 11.4958,
+        "p95": 11.7005
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 1337,
+    "habitat": "Floodplain",
+    "order": 3,
+    "variant": "0.3.1",
+    "binary": "f911fb31022da83d4f1f831d7dfa84171bb24b27f991b3cdd144e2b33d061a74",
+    "file": "Compare-1337-3-B/seed-1337-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.1847,
+        "p95": 12.2821
+      },
+      "game_ms": {
+        "median": 0.402,
+        "p95": 0.477
+      },
+      "render_ms": {
+        "median": 8.1943,
+        "p95": 12.1799
+      },
+      "gpu_ms": {
+        "median": 6.3503,
+        "p95": 7.3344
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 12.6125,
+        "p95": 12.9439
+      },
+      "game_ms": {
+        "median": 0.5009,
+        "p95": 0.573
+      },
+      "render_ms": {
+        "median": 12.6143,
+        "p95": 12.9383
+      },
+      "gpu_ms": {
+        "median": 12.5684,
+        "p95": 12.7846
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 11.5461,
+        "p95": 11.8804
+      },
+      "game_ms": {
+        "median": 0.479,
+        "p95": 0.5406
+      },
+      "render_ms": {
+        "median": 11.5472,
+        "p95": 11.8884
+      },
+      "gpu_ms": {
+        "median": 11.5134,
+        "p95": 11.7395
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 1337,
+    "habitat": "Floodplain",
+    "order": 4,
+    "variant": "0.3.0",
+    "binary": "a12e71a5fa256266ee2554a6e0788058d6b9b906b48636fc5ab7210376122d6a",
+    "file": "Compare-1337-4-A/seed-1337-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.3429,
+        "p95": 11.9861
+      },
+      "game_ms": {
+        "median": 0.4335,
+        "p95": 0.543
+      },
+      "render_ms": {
+        "median": 8.3271,
+        "p95": 11.939
+      },
+      "gpu_ms": {
+        "median": 6.0966,
+        "p95": 7.3966
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 14.0915,
+        "p95": 14.459
+      },
+      "game_ms": {
+        "median": 0.5165,
+        "p95": 0.6072
+      },
+      "render_ms": {
+        "median": 14.0825,
+        "p95": 14.4493
+      },
+      "gpu_ms": {
+        "median": 14.024,
+        "p95": 14.3193
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 13.4241,
+        "p95": 14.1483
+      },
+      "game_ms": {
+        "median": 0.5053,
+        "p95": 0.5695
+      },
+      "render_ms": {
+        "median": 13.4192,
+        "p95": 14.1505
+      },
+      "gpu_ms": {
+        "median": 13.3262,
+        "p95": 14.0696
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 1337,
+    "habitat": "Floodplain",
+    "order": 5,
+    "variant": "0.3.1",
+    "binary": "f911fb31022da83d4f1f831d7dfa84171bb24b27f991b3cdd144e2b33d061a74",
+    "file": "Compare-1337-5-B/seed-1337-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.1083,
+        "p95": 12.2946
+      },
+      "game_ms": {
+        "median": 0.4068,
+        "p95": 0.5262
+      },
+      "render_ms": {
+        "median": 8.1032,
+        "p95": 12.322
+      },
+      "gpu_ms": {
+        "median": 6.6314,
+        "p95": 7.4535
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 12.6121,
+        "p95": 12.9302
+      },
+      "game_ms": {
+        "median": 0.4802,
+        "p95": 0.5646
+      },
+      "render_ms": {
+        "median": 12.6071,
+        "p95": 12.924
+      },
+      "gpu_ms": {
+        "median": 12.5625,
+        "p95": 12.7805
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 11.5476,
+        "p95": 11.839
+      },
+      "game_ms": {
+        "median": 0.4725,
+        "p95": 0.534
+      },
+      "render_ms": {
+        "median": 11.5421,
+        "p95": 11.8517
+      },
+      "gpu_ms": {
+        "median": 11.5098,
+        "p95": 11.7297
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 1337,
+    "habitat": "Floodplain",
+    "order": 6,
+    "variant": "0.3.0",
+    "binary": "a12e71a5fa256266ee2554a6e0788058d6b9b906b48636fc5ab7210376122d6a",
+    "file": "Compare-1337-6-A/seed-1337-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.0969,
+        "p95": 12.144
+      },
+      "game_ms": {
+        "median": 0.3967,
+        "p95": 0.4803
+      },
+      "render_ms": {
+        "median": 8.094,
+        "p95": 12.1385
+      },
+      "gpu_ms": {
+        "median": 6.2492,
+        "p95": 7.4668
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 12.1942,
+        "p95": 12.5342
+      },
+      "game_ms": {
+        "median": 0.4883,
+        "p95": 0.5426
+      },
+      "render_ms": {
+        "median": 12.186,
+        "p95": 12.5166
+      },
+      "gpu_ms": {
+        "median": 12.1389,
+        "p95": 12.3835
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 11.5783,
+        "p95": 11.9193
+      },
+      "game_ms": {
+        "median": 0.4887,
+        "p95": 0.5448
+      },
+      "render_ms": {
+        "median": 11.579,
+        "p95": 11.907
+      },
+      "gpu_ms": {
+        "median": 11.5493,
+        "p95": 11.7898
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 1337,
+    "habitat": "Floodplain",
+    "order": 7,
+    "variant": "0.3.0",
+    "binary": "a12e71a5fa256266ee2554a6e0788058d6b9b906b48636fc5ab7210376122d6a",
+    "file": "Compare-1337-7-A/seed-1337-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.103,
+        "p95": 12.757
+      },
+      "game_ms": {
+        "median": 0.3937,
+        "p95": 0.4729
+      },
+      "render_ms": {
+        "median": 8.0894,
+        "p95": 12.6565
+      },
+      "gpu_ms": {
+        "median": 6.1653,
+        "p95": 7.095
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 12.1984,
+        "p95": 12.5137
+      },
+      "game_ms": {
+        "median": 0.4858,
+        "p95": 0.5258
+      },
+      "render_ms": {
+        "median": 12.2008,
+        "p95": 12.4983
+      },
+      "gpu_ms": {
+        "median": 12.1513,
+        "p95": 12.3716
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 11.5954,
+        "p95": 11.9304
+      },
+      "game_ms": {
+        "median": 0.4861,
+        "p95": 0.5298
+      },
+      "render_ms": {
+        "median": 11.602,
+        "p95": 11.9098
+      },
+      "gpu_ms": {
+        "median": 11.5562,
+        "p95": 11.8032
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 1337,
+    "habitat": "Floodplain",
+    "order": 8,
+    "variant": "0.3.1",
+    "binary": "f911fb31022da83d4f1f831d7dfa84171bb24b27f991b3cdd144e2b33d061a74",
+    "file": "Compare-1337-8-B/seed-1337-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.1032,
+        "p95": 12.716
+      },
+      "game_ms": {
+        "median": 0.4022,
+        "p95": 0.5175
+      },
+      "render_ms": {
+        "median": 8.0856,
+        "p95": 12.5638
+      },
+      "gpu_ms": {
+        "median": 6.3703,
+        "p95": 7.2657
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 12.6054,
+        "p95": 12.9152
+      },
+      "game_ms": {
+        "median": 0.4736,
+        "p95": 0.5426
+      },
+      "render_ms": {
+        "median": 12.5967,
+        "p95": 12.9192
+      },
+      "gpu_ms": {
+        "median": 12.5593,
+        "p95": 12.7843
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 11.5419,
+        "p95": 11.8534
+      },
+      "game_ms": {
+        "median": 0.4682,
+        "p95": 0.5178
+      },
+      "render_ms": {
+        "median": 11.5374,
+        "p95": 11.8495
+      },
+      "gpu_ms": {
+        "median": 11.5051,
+        "p95": 11.7242
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 5,
+    "habitat": "Chalk downs",
+    "order": 1,
+    "variant": "0.3.1",
+    "binary": "f911fb31022da83d4f1f831d7dfa84171bb24b27f991b3cdd144e2b33d061a74",
+    "file": "Compare-5-1-B/seed-5-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.2855,
+        "p95": 12.1582
+      },
+      "game_ms": {
+        "median": 0.4713,
+        "p95": 0.606
+      },
+      "render_ms": {
+        "median": 8.2802,
+        "p95": 13.3417
+      },
+      "gpu_ms": {
+        "median": 6.2112,
+        "p95": 7.557
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 11.9486,
+        "p95": 12.6702
+      },
+      "game_ms": {
+        "median": 0.5517,
+        "p95": 0.6726
+      },
+      "render_ms": {
+        "median": 11.939,
+        "p95": 12.6473
+      },
+      "gpu_ms": {
+        "median": 11.8215,
+        "p95": 12.5463
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 10.4345,
+        "p95": 12.0548
+      },
+      "game_ms": {
+        "median": 0.5231,
+        "p95": 0.5936
+      },
+      "render_ms": {
+        "median": 10.432,
+        "p95": 12.0614
+      },
+      "gpu_ms": {
+        "median": 10.3336,
+        "p95": 11.9931
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 5,
+    "habitat": "Chalk downs",
+    "order": 2,
+    "variant": "0.3.0",
+    "binary": "a12e71a5fa256266ee2554a6e0788058d6b9b906b48636fc5ab7210376122d6a",
+    "file": "Compare-5-2-A/seed-5-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.2783,
+        "p95": 12.1638
+      },
+      "game_ms": {
+        "median": 0.3959,
+        "p95": 0.4855
+      },
+      "render_ms": {
+        "median": 8.2789,
+        "p95": 12.3793
+      },
+      "gpu_ms": {
+        "median": 6.1942,
+        "p95": 7.6485
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 10.9754,
+        "p95": 11.6786
+      },
+      "game_ms": {
+        "median": 0.5364,
+        "p95": 0.597
+      },
+      "render_ms": {
+        "median": 10.9747,
+        "p95": 11.6657
+      },
+      "gpu_ms": {
+        "median": 10.9246,
+        "p95": 11.551
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 9.8501,
+        "p95": 10.8821
+      },
+      "game_ms": {
+        "median": 0.4965,
+        "p95": 0.5688
+      },
+      "render_ms": {
+        "median": 9.8434,
+        "p95": 10.8866
+      },
+      "gpu_ms": {
+        "median": 9.7347,
+        "p95": 10.7532
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 5,
+    "habitat": "Chalk downs",
+    "order": 3,
+    "variant": "0.3.0",
+    "binary": "a12e71a5fa256266ee2554a6e0788058d6b9b906b48636fc5ab7210376122d6a",
+    "file": "Compare-5-3-A/seed-5-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.1341,
+        "p95": 12.1661
+      },
+      "game_ms": {
+        "median": 0.3958,
+        "p95": 0.5481
+      },
+      "render_ms": {
+        "median": 8.1301,
+        "p95": 12.1645
+      },
+      "gpu_ms": {
+        "median": 6.2288,
+        "p95": 7.3703
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 11.0252,
+        "p95": 11.6566
+      },
+      "game_ms": {
+        "median": 0.4931,
+        "p95": 0.585
+      },
+      "render_ms": {
+        "median": 11.0199,
+        "p95": 11.6483
+      },
+      "gpu_ms": {
+        "median": 10.9519,
+        "p95": 11.5461
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 9.6352,
+        "p95": 10.5612
+      },
+      "game_ms": {
+        "median": 0.4827,
+        "p95": 0.567
+      },
+      "render_ms": {
+        "median": 9.6378,
+        "p95": 10.5632
+      },
+      "gpu_ms": {
+        "median": 9.5507,
+        "p95": 10.4297
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 5,
+    "habitat": "Chalk downs",
+    "order": 4,
+    "variant": "0.3.1",
+    "binary": "f911fb31022da83d4f1f831d7dfa84171bb24b27f991b3cdd144e2b33d061a74",
+    "file": "Compare-5-4-B/seed-5-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.1408,
+        "p95": 11.8925
+      },
+      "game_ms": {
+        "median": 0.3914,
+        "p95": 0.4926
+      },
+      "render_ms": {
+        "median": 8.1318,
+        "p95": 11.8421
+      },
+      "gpu_ms": {
+        "median": 6.122,
+        "p95": 7.3141
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 11.0621,
+        "p95": 11.4462
+      },
+      "game_ms": {
+        "median": 0.4993,
+        "p95": 0.5533
+      },
+      "render_ms": {
+        "median": 11.0589,
+        "p95": 11.437
+      },
+      "gpu_ms": {
+        "median": 11.0259,
+        "p95": 11.2981
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 9.4638,
+        "p95": 10.229
+      },
+      "game_ms": {
+        "median": 0.4991,
+        "p95": 0.5538
+      },
+      "render_ms": {
+        "median": 9.4522,
+        "p95": 10.2215
+      },
+      "gpu_ms": {
+        "median": 9.374,
+        "p95": 10.0926
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 5,
+    "habitat": "Chalk downs",
+    "order": 5,
+    "variant": "0.3.0",
+    "binary": "a12e71a5fa256266ee2554a6e0788058d6b9b906b48636fc5ab7210376122d6a",
+    "file": "Compare-5-5-A/seed-5-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.092,
+        "p95": 12.629
+      },
+      "game_ms": {
+        "median": 0.3922,
+        "p95": 0.4817
+      },
+      "render_ms": {
+        "median": 8.0776,
+        "p95": 12.6779
+      },
+      "gpu_ms": {
+        "median": 6.2682,
+        "p95": 7.3081
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 10.1013,
+        "p95": 10.4382
+      },
+      "game_ms": {
+        "median": 0.4929,
+        "p95": 0.5624
+      },
+      "render_ms": {
+        "median": 10.0947,
+        "p95": 10.4317
+      },
+      "gpu_ms": {
+        "median": 10.0684,
+        "p95": 10.2988
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 9.2849,
+        "p95": 9.6738
+      },
+      "game_ms": {
+        "median": 0.4899,
+        "p95": 0.5606
+      },
+      "render_ms": {
+        "median": 9.2654,
+        "p95": 9.6874
+      },
+      "gpu_ms": {
+        "median": 9.2471,
+        "p95": 9.5241
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 5,
+    "habitat": "Chalk downs",
+    "order": 6,
+    "variant": "0.3.1",
+    "binary": "f911fb31022da83d4f1f831d7dfa84171bb24b27f991b3cdd144e2b33d061a74",
+    "file": "Compare-5-6-B/seed-5-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.0793,
+        "p95": 12.4955
+      },
+      "game_ms": {
+        "median": 0.3946,
+        "p95": 0.4937
+      },
+      "render_ms": {
+        "median": 8.078,
+        "p95": 12.4216
+      },
+      "gpu_ms": {
+        "median": 6.3589,
+        "p95": 7.3442
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 10.1685,
+        "p95": 10.4935
+      },
+      "game_ms": {
+        "median": 0.4915,
+        "p95": 0.5417
+      },
+      "render_ms": {
+        "median": 10.1601,
+        "p95": 10.5038
+      },
+      "gpu_ms": {
+        "median": 10.1411,
+        "p95": 10.3629
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 9.173,
+        "p95": 9.6255
+      },
+      "game_ms": {
+        "median": 0.492,
+        "p95": 0.5305
+      },
+      "render_ms": {
+        "median": 9.1772,
+        "p95": 9.5945
+      },
+      "gpu_ms": {
+        "median": 9.1763,
+        "p95": 9.4765
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 5,
+    "habitat": "Chalk downs",
+    "order": 7,
+    "variant": "0.3.1",
+    "binary": "f911fb31022da83d4f1f831d7dfa84171bb24b27f991b3cdd144e2b33d061a74",
+    "file": "Compare-5-7-B/seed-5-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.0648,
+        "p95": 12.6047
+      },
+      "game_ms": {
+        "median": 0.3925,
+        "p95": 0.4673
+      },
+      "render_ms": {
+        "median": 8.0602,
+        "p95": 12.6845
+      },
+      "gpu_ms": {
+        "median": 6.1503,
+        "p95": 7.408
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 10.1614,
+        "p95": 10.4852
+      },
+      "game_ms": {
+        "median": 0.49,
+        "p95": 0.5349
+      },
+      "render_ms": {
+        "median": 10.1565,
+        "p95": 10.4987
+      },
+      "gpu_ms": {
+        "median": 10.1375,
+        "p95": 10.3552
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 9.1969,
+        "p95": 9.6182
+      },
+      "game_ms": {
+        "median": 0.4923,
+        "p95": 0.5376
+      },
+      "render_ms": {
+        "median": 9.2067,
+        "p95": 9.6032
+      },
+      "gpu_ms": {
+        "median": 9.1747,
+        "p95": 9.4663
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 5,
+    "habitat": "Chalk downs",
+    "order": 8,
+    "variant": "0.3.0",
+    "binary": "a12e71a5fa256266ee2554a6e0788058d6b9b906b48636fc5ab7210376122d6a",
+    "file": "Compare-5-8-A/seed-5-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.1101,
+        "p95": 12.4731
+      },
+      "game_ms": {
+        "median": 0.3844,
+        "p95": 0.4713
+      },
+      "render_ms": {
+        "median": 8.0958,
+        "p95": 12.4507
+      },
+      "gpu_ms": {
+        "median": 6.1974,
+        "p95": 7.3957
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 10.0811,
+        "p95": 10.3729
+      },
+      "game_ms": {
+        "median": 0.4843,
+        "p95": 0.5511
+      },
+      "render_ms": {
+        "median": 10.0706,
+        "p95": 10.3766
+      },
+      "gpu_ms": {
+        "median": 10.029,
+        "p95": 10.2487
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 9.2523,
+        "p95": 9.6261
+      },
+      "game_ms": {
+        "median": 0.4784,
+        "p95": 0.5323
+      },
+      "render_ms": {
+        "median": 9.2393,
+        "p95": 9.632
+      },
+      "gpu_ms": {
+        "median": 9.2066,
+        "p95": 9.4914
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 17,
+    "habitat": "Hardwood forest",
+    "order": 1,
+    "variant": "0.3.0",
+    "binary": "a12e71a5fa256266ee2554a6e0788058d6b9b906b48636fc5ab7210376122d6a",
+    "file": "Compare-17-1-A/seed-17-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.163,
+        "p95": 12.4491
+      },
+      "game_ms": {
+        "median": 0.3973,
+        "p95": 0.5214
+      },
+      "render_ms": {
+        "median": 8.1698,
+        "p95": 12.4379
+      },
+      "gpu_ms": {
+        "median": 6.1309,
+        "p95": 7.6525
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 15.9006,
+        "p95": 16.335
+      },
+      "game_ms": {
+        "median": 0.4832,
+        "p95": 0.5565
+      },
+      "render_ms": {
+        "median": 15.8919,
+        "p95": 16.3309
+      },
+      "gpu_ms": {
+        "median": 15.8411,
+        "p95": 16.2211
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 14.3213,
+        "p95": 15.2545
+      },
+      "game_ms": {
+        "median": 0.4815,
+        "p95": 0.5839
+      },
+      "render_ms": {
+        "median": 14.3232,
+        "p95": 15.2424
+      },
+      "gpu_ms": {
+        "median": 14.248,
+        "p95": 15.1502
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 17,
+    "habitat": "Hardwood forest",
+    "order": 2,
+    "variant": "0.3.1",
+    "binary": "f911fb31022da83d4f1f831d7dfa84171bb24b27f991b3cdd144e2b33d061a74",
+    "file": "Compare-17-2-B/seed-17-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.1205,
+        "p95": 12.3056
+      },
+      "game_ms": {
+        "median": 0.4026,
+        "p95": 0.4988
+      },
+      "render_ms": {
+        "median": 8.124,
+        "p95": 12.2938
+      },
+      "gpu_ms": {
+        "median": 6.2392,
+        "p95": 7.6497
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 15.9623,
+        "p95": 16.3615
+      },
+      "game_ms": {
+        "median": 0.4871,
+        "p95": 0.5813
+      },
+      "render_ms": {
+        "median": 15.9595,
+        "p95": 16.3555
+      },
+      "gpu_ms": {
+        "median": 15.9152,
+        "p95": 16.1962
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 14.4356,
+        "p95": 15.3556
+      },
+      "game_ms": {
+        "median": 0.4753,
+        "p95": 0.5753
+      },
+      "render_ms": {
+        "median": 14.4284,
+        "p95": 15.3494
+      },
+      "gpu_ms": {
+        "median": 14.34,
+        "p95": 15.2859
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 17,
+    "habitat": "Hardwood forest",
+    "order": 3,
+    "variant": "0.3.1",
+    "binary": "f911fb31022da83d4f1f831d7dfa84171bb24b27f991b3cdd144e2b33d061a74",
+    "file": "Compare-17-3-B/seed-17-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.0984,
+        "p95": 12.5282
+      },
+      "game_ms": {
+        "median": 0.3932,
+        "p95": 0.4984
+      },
+      "render_ms": {
+        "median": 8.1044,
+        "p95": 12.5255
+      },
+      "gpu_ms": {
+        "median": 5.7566,
+        "p95": 7.4224
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 15.8838,
+        "p95": 16.2636
+      },
+      "game_ms": {
+        "median": 0.4785,
+        "p95": 0.5544
+      },
+      "render_ms": {
+        "median": 15.8817,
+        "p95": 16.2694
+      },
+      "gpu_ms": {
+        "median": 15.8221,
+        "p95": 16.1417
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 14.3749,
+        "p95": 15.3207
+      },
+      "game_ms": {
+        "median": 0.4734,
+        "p95": 0.5593
+      },
+      "render_ms": {
+        "median": 14.3718,
+        "p95": 15.3066
+      },
+      "gpu_ms": {
+        "median": 14.2996,
+        "p95": 15.243
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 17,
+    "habitat": "Hardwood forest",
+    "order": 4,
+    "variant": "0.3.0",
+    "binary": "a12e71a5fa256266ee2554a6e0788058d6b9b906b48636fc5ab7210376122d6a",
+    "file": "Compare-17-4-A/seed-17-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.094,
+        "p95": 12.609
+      },
+      "game_ms": {
+        "median": 0.3933,
+        "p95": 0.4778
+      },
+      "render_ms": {
+        "median": 8.098,
+        "p95": 12.5932
+      },
+      "gpu_ms": {
+        "median": 6.2362,
+        "p95": 7.7031
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 14.9825,
+        "p95": 15.4005
+      },
+      "game_ms": {
+        "median": 0.4638,
+        "p95": 0.5142
+      },
+      "render_ms": {
+        "median": 14.9795,
+        "p95": 15.3896
+      },
+      "gpu_ms": {
+        "median": 14.9132,
+        "p95": 15.3023
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 14.027,
+        "p95": 14.4419
+      },
+      "game_ms": {
+        "median": 0.4673,
+        "p95": 0.5128
+      },
+      "render_ms": {
+        "median": 14.03,
+        "p95": 14.456
+      },
+      "gpu_ms": {
+        "median": 13.9701,
+        "p95": 14.3514
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 17,
+    "habitat": "Hardwood forest",
+    "order": 5,
+    "variant": "0.3.1",
+    "binary": "f911fb31022da83d4f1f831d7dfa84171bb24b27f991b3cdd144e2b33d061a74",
+    "file": "Compare-17-5-B/seed-17-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.1176,
+        "p95": 11.9125
+      },
+      "game_ms": {
+        "median": 0.3926,
+        "p95": 0.5035
+      },
+      "render_ms": {
+        "median": 8.1087,
+        "p95": 11.8208
+      },
+      "gpu_ms": {
+        "median": 6.1367,
+        "p95": 7.289
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 14.8526,
+        "p95": 15.1805
+      },
+      "game_ms": {
+        "median": 0.4902,
+        "p95": 0.5771
+      },
+      "render_ms": {
+        "median": 14.8464,
+        "p95": 15.1735
+      },
+      "gpu_ms": {
+        "median": 14.8011,
+        "p95": 15.0162
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 13.9904,
+        "p95": 14.4392
+      },
+      "game_ms": {
+        "median": 0.4724,
+        "p95": 0.5846
+      },
+      "render_ms": {
+        "median": 13.9911,
+        "p95": 14.4336
+      },
+      "gpu_ms": {
+        "median": 13.9279,
+        "p95": 14.3176
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 17,
+    "habitat": "Hardwood forest",
+    "order": 6,
+    "variant": "0.3.0",
+    "binary": "a12e71a5fa256266ee2554a6e0788058d6b9b906b48636fc5ab7210376122d6a",
+    "file": "Compare-17-6-A/seed-17-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.0693,
+        "p95": 12.0292
+      },
+      "game_ms": {
+        "median": 0.3881,
+        "p95": 0.4615
+      },
+      "render_ms": {
+        "median": 8.0638,
+        "p95": 12.0452
+      },
+      "gpu_ms": {
+        "median": 6.0536,
+        "p95": 7.4679
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 14.9534,
+        "p95": 15.3309
+      },
+      "game_ms": {
+        "median": 0.4685,
+        "p95": 0.5174
+      },
+      "render_ms": {
+        "median": 14.9462,
+        "p95": 15.3346
+      },
+      "gpu_ms": {
+        "median": 14.8893,
+        "p95": 15.2221
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 14.0137,
+        "p95": 14.461
+      },
+      "game_ms": {
+        "median": 0.4687,
+        "p95": 0.5168
+      },
+      "render_ms": {
+        "median": 14.009,
+        "p95": 14.4509
+      },
+      "gpu_ms": {
+        "median": 13.9391,
+        "p95": 14.3399
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 17,
+    "habitat": "Hardwood forest",
+    "order": 7,
+    "variant": "0.3.0",
+    "binary": "a12e71a5fa256266ee2554a6e0788058d6b9b906b48636fc5ab7210376122d6a",
+    "file": "Compare-17-7-A/seed-17-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.0802,
+        "p95": 12.0154
+      },
+      "game_ms": {
+        "median": 0.3947,
+        "p95": 0.4908
+      },
+      "render_ms": {
+        "median": 8.0863,
+        "p95": 12.1346
+      },
+      "gpu_ms": {
+        "median": 6.4556,
+        "p95": 7.6586
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 14.9479,
+        "p95": 15.3149
+      },
+      "game_ms": {
+        "median": 0.4625,
+        "p95": 0.511
+      },
+      "render_ms": {
+        "median": 14.9438,
+        "p95": 15.3253
+      },
+      "gpu_ms": {
+        "median": 14.8903,
+        "p95": 15.1977
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 13.9982,
+        "p95": 14.4497
+      },
+      "game_ms": {
+        "median": 0.4649,
+        "p95": 0.5155
+      },
+      "render_ms": {
+        "median": 13.9954,
+        "p95": 14.4527
+      },
+      "gpu_ms": {
+        "median": 13.9367,
+        "p95": 14.3347
+      },
+      "draws": null,
+      "primitives": null
+    }
+  },
+  {
+    "seed": 17,
+    "habitat": "Hardwood forest",
+    "order": 8,
+    "variant": "0.3.1",
+    "binary": "f911fb31022da83d4f1f831d7dfa84171bb24b27f991b3cdd144e2b33d061a74",
+    "file": "Compare-17-8-B/seed-17-900.csv",
+    "terrain": {
+      "wall_ms": {
+        "median": 8.0596,
+        "p95": 12.3285
+      },
+      "game_ms": {
+        "median": 0.3891,
+        "p95": 0.4745
+      },
+      "render_ms": {
+        "median": 8.0584,
+        "p95": 12.2538
+      },
+      "gpu_ms": {
+        "median": 6.2018,
+        "p95": 7.4552
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "valley": {
+      "wall_ms": {
+        "median": 14.8627,
+        "p95": 15.1514
+      },
+      "game_ms": {
+        "median": 0.4769,
+        "p95": 0.5435
+      },
+      "render_ms": {
+        "median": 14.8603,
+        "p95": 15.1499
+      },
+      "gpu_ms": {
+        "median": 14.812,
+        "p95": 15.0292
+      },
+      "draws": null,
+      "primitives": null
+    },
+    "lean": {
+      "wall_ms": {
+        "median": 14.0067,
+        "p95": 14.4318
+      },
+      "game_ms": {
+        "median": 0.4649,
+        "p95": 0.5493
+      },
+      "render_ms": {
+        "median": 14.0043,
+        "p95": 14.4386
+      },
+      "gpu_ms": {
+        "median": 13.9448,
+        "p95": 14.337
+      },
+      "draws": null,
+      "primitives": null
+    }
+  }
+]

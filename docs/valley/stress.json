@@ -1,0 +1,33 @@
+{
+  "nanite": false,
+  "checks": [
+    {
+      "seed": 1,
+      "habitat": "Boreal forest",
+      "shadowInputs": 96,
+      "batchSwitches": 192,
+      "grass": 221233
+    },
+    {
+      "seed": 17,
+      "habitat": "Hardwood forest",
+      "shadowInputs": 96,
+      "batchSwitches": 192,
+      "grass": 208936
+    },
+    {
+      "seed": 1337,
+      "habitat": "Floodplain",
+      "shadowInputs": 96,
+      "batchSwitches": 192,
+      "grass": 223896
+    },
+    {
+      "seed": 2,
+      "habitat": "Fire regrowth",
+      "shadowInputs": 96,
+      "batchSwitches": 192,
+      "grass": 165952
+    }
+  ]
+}

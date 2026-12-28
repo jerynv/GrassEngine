@@ -1,0 +1,31 @@
+{
+  "os": "macOS 27.2 (26B5091g)",
+  "gpu": "Apple M5 Pro",
+  "shaderPlatform": "METAL_SM6",
+  "build": "UE 5.8.3 Development",
+  "frames": 61560,
+  "screenPercentage": 100,
+  "dynamicResolution": false,
+  "vSync": false,
+  "nanite": false,
+  "simulationHz": 60,
+  "warmPerPass": 80,
+  "measuredPerPass": 360,
+  "order": [
+    [
+      "terrain",
+      "lean",
+      "valley"
+    ],
+    [
+      "valley",
+      "terrain",
+      "lean"
+    ],
+    [
+      "lean",
+      "valley",
+      "terrain"
+    ]
+  ]
+}

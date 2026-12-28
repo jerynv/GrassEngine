@@ -1,0 +1,172 @@
+bake.log
+GRASS_GEOMETRY SM_Sward [648, 240, 84, 20]
+GRASS_GEOMETRY SM_Fescue [728, 256, 84, 20]
+GRASS_BAKE 54000 patches, 8599 flowering, submit 30.25 ms
+GRASS_BAKE_PASS
+
+zip-check.log
+MEADOW_CHECK reusable grass cover, texture and field defaults passed
+MEADOW_CHECK saved field, materials, mesh levels, collision and hills passed
+MEADOW_CHECK stable transforms, seed changes and both end points of flowering fraction passed
+MEADOW_CHECK empty, white and removed density masks plus mesh removal passed
+MEADOW_CHECK terrain holes, hit height and slope rejection passed
+MEADOW_CHECK wind, contact and tick activation passed
+MEADOW_SUBMIT count=12000 ms=[4.562, 4.517, 4.72, 4.504, 4.515]
+MEADOW_SUBMIT count=54000 ms=[28.642, 28.839, 28.46, 27.946, 28.464]
+VALLEY_CHECK ground cover, reed and herb fade ranges passed
+VALLEY_CHECK 57 instancers, 36 tiles, seed replay, plant census, four seasons (5803, 2186, 1752, 12442, 322, 223896)
+VALLEY_CHECK new actor, asset defaults, collision traces and triangle agreement
+VALLEY_CHECK saved test level bytes=10361
+VALLEY_SAVE_PASS
+GRASS_UPGRADE_PASS saved transforms, instance data and settings match
+VALLEY_CHECK_PASS
+MEADOW_CHECK_PASS
+
+Packaged/walk.log
+Grass walk complete: simulated keys, camera, movement, wind, tracking, controls, shadow toggle, LOD retention and reset passed
+
+Packaged/continuity.log
+Grass detail SM_Sward band 0 path GPU factor 2.876691
+Grass detail SM_Fescue band 0 path GPU factor 3.061216
+Grass detail SM_Sward band 1 path GPU factor 6.374485
+Grass detail SM_Fescue band 1 path GPU factor 6.783376
+Grass detail SM_Sward band 2 path GPU factor 13.681822
+Grass detail SM_Fescue band 2 path GPU factor 14.559441
+Grass detail SM_Sward band 3 path GPU factor 40.240650
+Grass detail SM_Fescue band 3 path GPU factor 42.821884
+
+Packaged/Sizes/continuity.log
+Grass detail SM_Sward band 0 path GPU factor 2.876691
+Grass detail SM_Fescue band 0 path GPU factor 3.061216
+Grass detail SM_Sward band 1 path GPU factor 6.374485
+Grass detail SM_Fescue band 1 path GPU factor 6.783376
+Grass detail SM_Sward band 2 path GPU factor 13.681822
+Grass detail SM_Fescue band 2 path GPU factor 14.559441
+Grass detail SM_Sward band 3 path GPU factor 40.240650
+Grass detail SM_Fescue band 3 path GPU factor 42.821884
+
+Packaged/bench.log
+Grass capture: 54000 patches, LOD scale 0.64, shadow 1, fixed 1 at 60.00 Hz
+Grass treatment 0, forced LOD -1
+Grass pass 1/9 complete
+Grass treatment 2, forced LOD -1
+Grass pass 2/9 complete
+Grass treatment 1, forced LOD 0
+Grass pass 3/9 complete
+Grass treatment 1, forced LOD 0
+Grass pass 4/9 complete
+Grass treatment 0, forced LOD -1
+Grass pass 5/9 complete
+Grass treatment 2, forced LOD -1
+Grass pass 6/9 complete
+Grass treatment 2, forced LOD -1
+Grass pass 7/9 complete
+Grass treatment 1, forced LOD 0
+Grass pass 8/9 complete
+Grass treatment 0, forced LOD -1
+Grass pass 9/9 complete
+
+Lean/bench.log
+Grass capture: 54000 patches, LOD scale 0.64, shadow 0, fixed 1 at 60.00 Hz
+Grass treatment 0, forced LOD -1
+Grass pass 1/9 complete
+Grass treatment 2, forced LOD -1
+Grass pass 2/9 complete
+Grass treatment 1, forced LOD 0
+Grass pass 3/9 complete
+Grass treatment 1, forced LOD 0
+Grass pass 4/9 complete
+Grass treatment 0, forced LOD -1
+Grass pass 5/9 complete
+Grass treatment 2, forced LOD -1
+Grass pass 6/9 complete
+Grass treatment 2, forced LOD -1
+Grass pass 7/9 complete
+Grass treatment 1, forced LOD 0
+Grass pass 8/9 complete
+Grass treatment 0, forced LOD -1
+Grass pass 9/9 complete
+
+Lean-0.42/bench.log
+Grass capture: 54000 patches, LOD scale 0.42, shadow 0, fixed 1 at 60.00 Hz
+Grass treatment 0, forced LOD -1
+Grass pass 1/9 complete
+Grass treatment 2, forced LOD -1
+Grass pass 2/9 complete
+Grass treatment 1, forced LOD 0
+Grass pass 3/9 complete
+Grass treatment 1, forced LOD 0
+Grass pass 4/9 complete
+Grass treatment 0, forced LOD -1
+Grass pass 5/9 complete
+Grass treatment 2, forced LOD -1
+Grass pass 6/9 complete
+Grass treatment 2, forced LOD -1
+Grass pass 7/9 complete
+Grass treatment 1, forced LOD 0
+Grass pass 8/9 complete
+Grass treatment 0, forced LOD -1
+Grass pass 9/9 complete
+
+Packaged-1080p/bench.log
+Grass capture: 54000 patches, LOD scale 0.64, shadow 1, fixed 1 at 60.00 Hz
+Grass treatment 0, forced LOD -1
+Grass pass 1/9 complete
+Grass treatment 2, forced LOD -1
+Grass pass 2/9 complete
+Grass treatment 1, forced LOD 0
+Grass pass 3/9 complete
+Grass treatment 1, forced LOD 0
+Grass pass 4/9 complete
+Grass treatment 0, forced LOD -1
+Grass pass 5/9 complete
+Grass treatment 2, forced LOD -1
+Grass pass 6/9 complete
+Grass treatment 2, forced LOD -1
+Grass pass 7/9 complete
+Grass treatment 1, forced LOD 0
+Grass pass 8/9 complete
+Grass treatment 0, forced LOD -1
+Grass pass 9/9 complete
+
+Packaged-1440p/bench.log
+Grass capture: 54000 patches, LOD scale 0.64, shadow 1, fixed 1 at 60.00 Hz
+Grass treatment 0, forced LOD -1
+Grass pass 1/9 complete
+Grass treatment 2, forced LOD -1
+Grass pass 2/9 complete
+Grass treatment 1, forced LOD 0
+Grass pass 3/9 complete
+Grass treatment 1, forced LOD 0
+Grass pass 4/9 complete
+Grass treatment 0, forced LOD -1
+Grass pass 5/9 complete
+Grass treatment 2, forced LOD -1
+Grass pass 6/9 complete
+Grass treatment 2, forced LOD -1
+Grass pass 7/9 complete
+Grass treatment 1, forced LOD 0
+Grass pass 8/9 complete
+Grass treatment 0, forced LOD -1
+Grass pass 9/9 complete
+
+Packaged-2160p/bench.log
+Grass capture: 54000 patches, LOD scale 0.64, shadow 1, fixed 1 at 60.00 Hz
+Grass treatment 0, forced LOD -1
+Grass pass 1/9 complete
+Grass treatment 2, forced LOD -1
+Grass pass 2/9 complete
+Grass treatment 1, forced LOD 0
+Grass pass 3/9 complete
+Grass treatment 1, forced LOD 0
+Grass pass 4/9 complete
+Grass treatment 0, forced LOD -1
+Grass pass 5/9 complete
+Grass treatment 2, forced LOD -1
+Grass pass 6/9 complete
+Grass treatment 2, forced LOD -1
+Grass pass 7/9 complete
+Grass treatment 1, forced LOD 0
+Grass pass 8/9 complete
+Grass treatment 0, forced LOD -1
+Grass pass 9/9 complete

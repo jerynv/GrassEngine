@@ -1,0 +1,462 @@
+{
+  "population": {
+    "seed": 1337,
+    "trees": 5803,
+    "deadwood": 322,
+    "shrubs": 2186,
+    "herbs": 12442,
+    "stones": 1752,
+    "grass": 223896,
+    "layoutMs": 40.44,
+    "submitMs": 288.7
+  },
+  "plants": {
+    "plant-00": {
+      "family": "Oak",
+      "stage": "Mature",
+      "count": 691,
+      "vitality": 74,
+      "wetness": 99,
+      "height": -0.2
+    },
+    "plant-01": {
+      "family": "Birch",
+      "stage": "Veteran",
+      "count": 854,
+      "vitality": 54,
+      "wetness": 78,
+      "height": 2.1
+    },
+    "plant-02": {
+      "family": "Fir",
+      "stage": "Mature",
+      "count": 1456,
+      "vitality": 66,
+      "wetness": 58,
+      "height": 2.7
+    },
+    "plant-03": {
+      "family": "Willow",
+      "stage": "Mature",
+      "count": 124,
+      "vitality": 51,
+      "wetness": 97,
+      "height": 0.1
+    },
+    "plant-04": {
+      "family": "Hazel",
+      "stage": "Veteran",
+      "count": 680,
+      "vitality": 81,
+      "wetness": 50,
+      "height": 2.8
+    },
+    "plant-05": {
+      "family": "Juniper",
+      "stage": "Mature",
+      "count": 555,
+      "vitality": 73,
+      "wetness": 100,
+      "height": 0.4
+    },
+    "plant-06": {
+      "family": "Pine",
+      "stage": "Mature",
+      "count": 920,
+      "vitality": 68,
+      "wetness": 100,
+      "height": -0.2
+    },
+    "plant-07": {
+      "family": "Maple",
+      "stage": "Mature",
+      "count": 681,
+      "vitality": 59,
+      "wetness": 49,
+      "height": 2.3
+    },
+    "plant-08": {
+      "family": "Larch",
+      "stage": "Mature",
+      "count": 679,
+      "vitality": 71,
+      "wetness": 57,
+      "height": 7.1
+    },
+    "plant-09": {
+      "family": "Rowan",
+      "stage": "Mature",
+      "count": 398,
+      "vitality": 63,
+      "wetness": 52,
+      "height": 4.4
+    },
+    "plant-10": {
+      "family": "Dogwood",
+      "stage": "Mature",
+      "count": 555,
+      "vitality": 46,
+      "wetness": 68,
+      "height": 2.0
+    },
+    "plant-11": {
+      "family": "Elder",
+      "stage": "Veteran",
+      "count": 396,
+      "vitality": 71,
+      "wetness": 46,
+      "height": 3.1
+    },
+    "plant-12": {
+      "family": "Daisy",
+      "stage": "Herb",
+      "count": 1729,
+      "vitality": 88,
+      "wetness": 96,
+      "height": 1.0
+    },
+    "plant-13": {
+      "family": "Poppy",
+      "stage": "Herb",
+      "count": 151,
+      "vitality": 56,
+      "wetness": 48,
+      "height": 3.0
+    },
+    "plant-14": {
+      "family": "Lupine",
+      "stage": "Herb",
+      "count": 762,
+      "vitality": 84,
+      "wetness": 73,
+      "height": 2.0
+    },
+    "plant-15": {
+      "family": "Buttercup",
+      "stage": "Herb",
+      "count": 1343,
+      "vitality": 75,
+      "wetness": 81,
+      "height": 1.6
+    },
+    "plant-16": {
+      "family": "Yarrow",
+      "stage": "Herb",
+      "count": 386,
+      "vitality": 43,
+      "wetness": 55,
+      "height": 2.5
+    },
+    "plant-17": {
+      "family": "Fireweed",
+      "stage": "Herb",
+      "count": 1915,
+      "vitality": 47,
+      "wetness": 90,
+      "height": 1.7
+    },
+    "plant-18": {
+      "family": "Bellflower",
+      "stage": "Herb",
+      "count": 1612,
+      "vitality": 61,
+      "wetness": 93,
+      "height": 1.0
+    },
+    "plant-19": {
+      "family": "Bulrush",
+      "stage": "Herb",
+      "count": 409,
+      "vitality": 93,
+      "wetness": 100,
+      "height": 0.1
+    },
+    "plant-20": {
+      "family": "Fern",
+      "stage": "Herb",
+      "count": 4105,
+      "vitality": 45,
+      "wetness": 68,
+      "height": 2.0
+    },
+    "plant-21": {
+      "family": "Heather",
+      "stage": "Herb",
+      "count": 30,
+      "vitality": 52,
+      "wetness": 24,
+      "height": 6.4
+    },
+    "state-0": {
+      "family": "Oak",
+      "stage": "Sapling",
+      "count": 691,
+      "vitality": 91,
+      "wetness": 59,
+      "height": 2.7
+    },
+    "state-1": {
+      "family": "Oak",
+      "stage": "Mature",
+      "count": 691,
+      "vitality": 76,
+      "wetness": 95,
+      "height": 1.7
+    },
+    "state-2": {
+      "family": "Oak",
+      "stage": "Veteran",
+      "count": 691,
+      "vitality": 56,
+      "wetness": 77,
+      "height": 1.0
+    },
+    "state-3": {
+      "family": "Oak",
+      "stage": "Snag",
+      "count": 691,
+      "vitality": 0,
+      "wetness": 69,
+      "height": 5.4
+    },
+    "state-4": {
+      "family": "Oak",
+      "stage": "Fallen",
+      "count": 691,
+      "vitality": 0,
+      "wetness": 64,
+      "height": 10.9
+    }
+  },
+  "walk": [
+    {
+      "seed": 1337,
+      "trees": 5803,
+      "deadwood": 322,
+      "shrubs": 2186,
+      "herbs": 12442,
+      "stones": 1752,
+      "grass": 223896,
+      "layoutMs": 44.06,
+      "submitMs": 307.15
+    },
+    {
+      "seed": 1338,
+      "trees": 5916,
+      "deadwood": 334,
+      "shrubs": 2026,
+      "herbs": 12078,
+      "stones": 1648,
+      "grass": 222271,
+      "layoutMs": 44.99,
+      "submitMs": 125.9
+    },
+    {
+      "seed": 1337,
+      "trees": 5803,
+      "deadwood": 322,
+      "shrubs": 2186,
+      "herbs": 12442,
+      "stones": 1752,
+      "grass": 223896,
+      "layoutMs": 40.94,
+      "submitMs": 129.0
+    },
+    {
+      "seed": 17,
+      "trees": 6277,
+      "deadwood": 338,
+      "shrubs": 2545,
+      "herbs": 10176,
+      "stones": 1717,
+      "grass": 208936,
+      "layoutMs": 39.07,
+      "submitMs": 113.46
+    },
+    {
+      "seed": 18,
+      "trees": 5887,
+      "deadwood": 290,
+      "shrubs": 2188,
+      "herbs": 13356,
+      "stones": 1702,
+      "grass": 222633,
+      "layoutMs": 36.32,
+      "submitMs": 113.55
+    },
+    {
+      "seed": 28,
+      "trees": 2182,
+      "deadwood": 111,
+      "shrubs": 1185,
+      "herbs": 8180,
+      "stones": 4618,
+      "grass": 187278,
+      "layoutMs": 41.41,
+      "submitMs": 108.58
+    },
+    {
+      "seed": 29,
+      "trees": 2963,
+      "deadwood": 175,
+      "shrubs": 1096,
+      "herbs": 13697,
+      "stones": 1590,
+      "grass": 264653,
+      "layoutMs": 25.54,
+      "submitMs": 106.74
+    },
+    {
+      "seed": 32,
+      "trees": 5476,
+      "deadwood": 1908,
+      "shrubs": 1016,
+      "herbs": 10363,
+      "stones": 2256,
+      "grass": 167050,
+      "layoutMs": 38.69,
+      "submitMs": 114.55
+    },
+    {
+      "seed": 42,
+      "trees": 4811,
+      "deadwood": 258,
+      "shrubs": 3077,
+      "herbs": 9377,
+      "stones": 1279,
+      "grass": 220781,
+      "layoutMs": 30.61,
+      "submitMs": 107.54
+    },
+    {
+      "seed": 46,
+      "trees": 2752,
+      "deadwood": 133,
+      "shrubs": 761,
+      "herbs": 13134,
+      "stones": 2431,
+      "grass": 244429,
+      "layoutMs": 37.13,
+      "submitMs": 115.58
+    },
+    {
+      "seed": 49,
+      "trees": 6696,
+      "deadwood": 362,
+      "shrubs": 2250,
+      "herbs": 8260,
+      "stones": 1828,
+      "grass": 222574,
+      "layoutMs": 44.1,
+      "submitMs": 127.76
+    },
+    {
+      "seed": 51,
+      "trees": 6405,
+      "deadwood": 335,
+      "shrubs": 2377,
+      "herbs": 11452,
+      "stones": 1645,
+      "grass": 215326,
+      "layoutMs": 42.21,
+      "submitMs": 129.38
+    },
+    {
+      "seed": 1337,
+      "trees": 5803,
+      "deadwood": 322,
+      "shrubs": 2186,
+      "herbs": 12442,
+      "stones": 1752,
+      "grass": 223896,
+      "layoutMs": 39.98,
+      "submitMs": 122.94
+    }
+  ],
+  "journey": [
+    {
+      "name": "Riverbank",
+      "seed": 1337,
+      "habitat": "Floodplain",
+      "photo": "journey-00",
+      "start": 0.0
+    },
+    {
+      "name": "Lupine meadow",
+      "seed": 9000,
+      "habitat": "Alpine meadow",
+      "photo": "journey-01",
+      "start": 3.6
+    },
+    {
+      "name": "Rapids",
+      "seed": 0,
+      "habitat": "River gorge",
+      "photo": "journey-02",
+      "start": 7.2
+    },
+    {
+      "name": "Open downs",
+      "seed": 5,
+      "habitat": "Chalk downs",
+      "photo": "journey-03",
+      "start": 10.8
+    },
+    {
+      "name": "Mist over the fen",
+      "seed": 12,
+      "habitat": "Lowland fen",
+      "photo": "journey-04",
+      "start": 14.4
+    },
+    {
+      "name": "River island",
+      "seed": 1337,
+      "habitat": "Floodplain",
+      "photo": "journey-05",
+      "start": 18.0
+    },
+    {
+      "name": "Regenerating woodland",
+      "seed": 2,
+      "habitat": "Fire regrowth",
+      "photo": "journey-06",
+      "start": 21.6
+    },
+    {
+      "name": "Deep pool",
+      "seed": 1,
+      "habitat": "Boreal forest",
+      "photo": "journey-07",
+      "start": 25.2
+    },
+    {
+      "name": "Point bar",
+      "seed": 17,
+      "habitat": "Hardwood forest",
+      "photo": "journey-08",
+      "start": 28.8
+    },
+    {
+      "name": "Golden hour",
+      "seed": 17,
+      "habitat": "Hardwood forest",
+      "photo": "journey-09",
+      "start": 32.4
+    },
+    {
+      "name": "Winter ridge",
+      "seed": 1337,
+      "habitat": "Floodplain",
+      "photo": "journey-10",
+      "start": 36.0
+    },
+    {
+      "name": "Spring bank",
+      "seed": 1337,
+      "habitat": "Floodplain",
+      "photo": "journey-11",
+      "start": 39.6
+    }
+  ]
+}

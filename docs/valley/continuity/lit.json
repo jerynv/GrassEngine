@@ -1,0 +1,26 @@
+{
+  "near": {
+    "peak_before_pct": 32.0429,
+    "peak_after_pct": 4.8984,
+    "worst_switch_before_pct": 86.4027,
+    "worst_switch_after_pct": 0.3133
+  },
+  "middle": {
+    "peak_before_pct": 35.6042,
+    "peak_after_pct": 4.7198,
+    "worst_switch_before_pct": 101.3984,
+    "worst_switch_after_pct": 0.273
+  },
+  "far": {
+    "peak_before_pct": 40.3622,
+    "peak_after_pct": 6.7977,
+    "worst_switch_before_pct": 115.7527,
+    "worst_switch_after_pct": 0.2897
+  },
+  "cull": {
+    "peak_before_pct": 28.5081,
+    "peak_after_pct": 6.8569,
+    "worst_switch_before_pct": 100.0573,
+    "worst_switch_after_pct": 0.0
+  }
+}

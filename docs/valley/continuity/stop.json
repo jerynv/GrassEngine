@@ -1,0 +1,74 @@
+[
+  {
+    "clump": "plain",
+    "direction": "out",
+    "distance_cm": 549.4142,
+    "speed_mps": 4.9447,
+    "before": {
+      "max_hold_xor": 448,
+      "frames_changed": 1,
+      "max_reverse_xor": 6834,
+      "hold_frames": 80
+    },
+    "after": {
+      "max_hold_xor": 0,
+      "frames_changed": 0,
+      "max_reverse_xor": 0,
+      "hold_frames": 80
+    }
+  },
+  {
+    "clump": "plain",
+    "direction": "in",
+    "distance_cm": 549.4142,
+    "speed_mps": 4.9447,
+    "before": {
+      "max_hold_xor": 5736,
+      "frames_changed": 1,
+      "max_reverse_xor": 6834,
+      "hold_frames": 80
+    },
+    "after": {
+      "max_hold_xor": 0,
+      "frames_changed": 0,
+      "max_reverse_xor": 0,
+      "hold_frames": 80
+    }
+  },
+  {
+    "clump": "flowering",
+    "direction": "out",
+    "distance_cm": 633.5463,
+    "speed_mps": 5.7019,
+    "before": {
+      "max_hold_xor": 0,
+      "frames_changed": 0,
+      "max_reverse_xor": 6613,
+      "hold_frames": 80
+    },
+    "after": {
+      "max_hold_xor": 0,
+      "frames_changed": 0,
+      "max_reverse_xor": 0,
+      "hold_frames": 80
+    }
+  },
+  {
+    "clump": "flowering",
+    "direction": "in",
+    "distance_cm": 633.5463,
+    "speed_mps": 5.7019,
+    "before": {
+      "max_hold_xor": 4271,
+      "frames_changed": 1,
+      "max_reverse_xor": 6613,
+      "hold_frames": 80
+    },
+    "after": {
+      "max_hold_xor": 0,
+      "frames_changed": 0,
+      "max_reverse_xor": 0,
+      "hold_frames": 80
+    }
+  }
+]

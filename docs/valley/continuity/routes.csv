@@ -1,0 +1,229 @@
+habitat,seed,height,patches,mode,counter,stat,before_ms,after_ms,change_ms
+Floodplain,1337,900,223896,terrain,gpu_ms,median,6.3018,6.3534,0.0516
+Floodplain,1337,900,223896,terrain,gpu_ms,p95,7.1158,7.4059,0.2901
+Floodplain,1337,900,223896,terrain,wall_ms,median,8.4799,8.1327,-0.3472
+Floodplain,1337,900,223896,terrain,wall_ms,p95,8.9079,12.501,3.5931
+Floodplain,1337,900,223896,valley,gpu_ms,median,11.6139,12.578,0.9641
+Floodplain,1337,900,223896,valley,gpu_ms,p95,11.9053,12.7995,0.8942
+Floodplain,1337,900,223896,valley,wall_ms,median,11.6757,12.6209,0.9452
+Floodplain,1337,900,223896,valley,wall_ms,p95,12.0538,12.9313,0.8775
+Floodplain,1337,900,223896,lean,gpu_ms,median,11.0348,11.5227,0.4879
+Floodplain,1337,900,223896,lean,gpu_ms,p95,11.4065,11.7545,0.348
+Floodplain,1337,900,223896,lean,wall_ms,median,11.1079,11.5579,0.45
+Floodplain,1337,900,223896,lean,wall_ms,p95,11.6436,11.896,0.2524
+Alpine meadow,9000,900,236074,terrain,gpu_ms,median,6.4906,6.2482,-0.2424
+Alpine meadow,9000,900,236074,terrain,gpu_ms,p95,7.1088,7.6327,0.5239
+Alpine meadow,9000,900,236074,terrain,wall_ms,median,8.4766,8.1961,-0.2805
+Alpine meadow,9000,900,236074,terrain,wall_ms,p95,10.3193,12.839,2.5197
+Alpine meadow,9000,900,236074,valley,gpu_ms,median,11.5058,11.9031,0.3973
+Alpine meadow,9000,900,236074,valley,gpu_ms,p95,11.7477,12.1061,0.3584
+Alpine meadow,9000,900,236074,valley,wall_ms,median,11.565,11.9267,0.3617
+Alpine meadow,9000,900,236074,valley,wall_ms,p95,12.0201,12.261,0.2409
+Alpine meadow,9000,900,236074,lean,gpu_ms,median,10.6841,11.0827,0.3986
+Alpine meadow,9000,900,236074,lean,gpu_ms,p95,11.033,11.3201,0.2871
+Alpine meadow,9000,900,236074,lean,wall_ms,median,10.7582,11.1239,0.3657
+Alpine meadow,9000,900,236074,lean,wall_ms,p95,11.2272,11.4605,0.2333
+River gorge,0,900,163989,terrain,gpu_ms,median,6.8327,5.9934,-0.8393
+River gorge,0,900,163989,terrain,gpu_ms,p95,7.1911,7.4707,0.2796
+River gorge,0,900,163989,terrain,wall_ms,median,8.5,8.159,-0.341
+River gorge,0,900,163989,terrain,wall_ms,p95,9.7902,12.0524,2.2622
+River gorge,0,900,163989,valley,gpu_ms,median,10.0733,10.6196,0.5463
+River gorge,0,900,163989,valley,gpu_ms,p95,10.3139,10.8326,0.5187
+River gorge,0,900,163989,valley,wall_ms,median,10.1462,10.6364,0.4902
+River gorge,0,900,163989,valley,wall_ms,p95,10.4793,10.991,0.5117
+River gorge,0,900,163989,lean,gpu_ms,median,9.3469,9.7335,0.3866
+River gorge,0,900,163989,lean,gpu_ms,p95,9.4662,9.9333,0.4671
+River gorge,0,900,163989,lean,wall_ms,median,9.4048,9.7111,0.3063
+River gorge,0,900,163989,lean,wall_ms,p95,9.7038,10.1089,0.4051
+Chalk downs,5,900,265801,terrain,gpu_ms,median,6.6026,6.6192,0.0166
+Chalk downs,5,900,265801,terrain,gpu_ms,p95,7.254,7.8255,0.5715
+Chalk downs,5,900,265801,terrain,wall_ms,median,8.4545,8.2473,-0.2072
+Chalk downs,5,900,265801,terrain,wall_ms,p95,9.9992,12.2892,2.29
+Chalk downs,5,900,265801,valley,gpu_ms,median,9.5766,12.0527,2.4761
+Chalk downs,5,900,265801,valley,gpu_ms,p95,9.9523,12.3577,2.4054
+Chalk downs,5,900,265801,valley,wall_ms,median,9.6611,12.1085,2.4474
+Chalk downs,5,900,265801,valley,wall_ms,p95,10.131,12.4793,2.3483
+Chalk downs,5,900,265801,lean,gpu_ms,median,8.8224,10.6574,1.835
+Chalk downs,5,900,265801,lean,gpu_ms,p95,10.4633,11.5472,1.0839
+Chalk downs,5,900,265801,lean,wall_ms,median,8.9198,10.7086,1.7888
+Chalk downs,5,900,265801,lean,wall_ms,p95,10.7147,11.6856,0.9709
+Lowland fen,12,900,220795,terrain,gpu_ms,median,6.5322,6.3487,-0.1835
+Lowland fen,12,900,220795,terrain,gpu_ms,p95,7.0833,7.3622,0.2789
+Lowland fen,12,900,220795,terrain,wall_ms,median,8.5444,8.444,-0.1004
+Lowland fen,12,900,220795,terrain,wall_ms,p95,10.7218,12.0238,1.302
+Lowland fen,12,900,220795,valley,gpu_ms,median,10.5832,12.6016,2.0184
+Lowland fen,12,900,220795,valley,gpu_ms,p95,11.3484,13.4322,2.0838
+Lowland fen,12,900,220795,valley,wall_ms,median,10.6654,12.6802,2.0148
+Lowland fen,12,900,220795,valley,wall_ms,p95,11.437,13.5625,2.1255
+Lowland fen,12,900,220795,lean,gpu_ms,median,9.7718,11.3826,1.6108
+Lowland fen,12,900,220795,lean,gpu_ms,p95,11.1775,12.9669,1.7894
+Lowland fen,12,900,220795,lean,wall_ms,median,9.866,11.4747,1.6087
+Lowland fen,12,900,220795,lean,wall_ms,p95,11.2318,13.0536,1.8218
+Fire regrowth,2,900,165952,terrain,gpu_ms,median,6.5029,5.6275,-0.8754
+Fire regrowth,2,900,165952,terrain,gpu_ms,p95,7.1523,7.137,-0.0153
+Fire regrowth,2,900,165952,terrain,wall_ms,median,8.4374,8.2707,-0.1667
+Fire regrowth,2,900,165952,terrain,wall_ms,p95,10.7282,12.05,1.3218
+Fire regrowth,2,900,165952,valley,gpu_ms,median,13.7788,13.5066,-0.2722
+Fire regrowth,2,900,165952,valley,gpu_ms,p95,14.4339,14.1206,-0.3133
+Fire regrowth,2,900,165952,valley,wall_ms,median,13.8714,13.5966,-0.2748
+Fire regrowth,2,900,165952,valley,wall_ms,p95,14.555,14.2243,-0.3307
+Fire regrowth,2,900,165952,lean,gpu_ms,median,12.9487,12.4893,-0.4594
+Fire regrowth,2,900,165952,lean,gpu_ms,p95,13.6675,14.2533,0.5858
+Fire regrowth,2,900,165952,lean,wall_ms,median,13.0121,12.5662,-0.4459
+Fire regrowth,2,900,165952,lean,wall_ms,p95,13.7779,14.317,0.5391
+Boreal forest,1,900,221233,terrain,gpu_ms,median,6.7929,6.3655,-0.4274
+Boreal forest,1,900,221233,terrain,gpu_ms,p95,7.5328,7.3309,-0.2019
+Boreal forest,1,900,221233,terrain,wall_ms,median,8.4598,8.065,-0.3948
+Boreal forest,1,900,221233,terrain,wall_ms,p95,10.2181,11.9076,1.6895
+Boreal forest,1,900,221233,valley,gpu_ms,median,15.2897,15.3401,0.0504
+Boreal forest,1,900,221233,valley,gpu_ms,p95,15.9817,15.72,-0.2617
+Boreal forest,1,900,221233,valley,wall_ms,median,15.3742,15.4186,0.0444
+Boreal forest,1,900,221233,valley,wall_ms,p95,16.0916,15.861,-0.2306
+Boreal forest,1,900,221233,lean,gpu_ms,median,14.5969,13.3584,-1.2385
+Boreal forest,1,900,221233,lean,gpu_ms,p95,15.8224,14.2079,-1.6145
+Boreal forest,1,900,221233,lean,wall_ms,median,14.6362,13.4554,-1.1808
+Boreal forest,1,900,221233,lean,wall_ms,p95,15.8442,14.3313,-1.5129
+Hardwood forest,17,900,208936,terrain,gpu_ms,median,6.7304,6.1315,-0.5989
+Hardwood forest,17,900,208936,terrain,gpu_ms,p95,7.3844,7.6636,0.2792
+Hardwood forest,17,900,208936,terrain,wall_ms,median,8.424,8.098,-0.326
+Hardwood forest,17,900,208936,terrain,wall_ms,p95,10.4597,12.5623,2.1026
+Hardwood forest,17,900,208936,valley,gpu_ms,median,16.5914,15.4802,-1.1112
+Hardwood forest,17,900,208936,valley,gpu_ms,p95,17.5981,15.7701,-1.828
+Hardwood forest,17,900,208936,valley,wall_ms,median,16.6861,15.5278,-1.1583
+Hardwood forest,17,900,208936,valley,wall_ms,p95,17.7395,15.8989,-1.8406
+Hardwood forest,17,900,208936,lean,gpu_ms,median,15.1823,14.0654,-1.1169
+Hardwood forest,17,900,208936,lean,gpu_ms,p95,16.0553,14.5515,-1.5038
+Hardwood forest,17,900,208936,lean,wall_ms,median,15.2619,14.1304,-1.1315
+Hardwood forest,17,900,208936,lean,wall_ms,p95,16.1624,14.6665,-1.4959
+Floodplain,1337,1080,223896,terrain,gpu_ms,median,6.7285,6.228,-0.5005
+Floodplain,1337,1080,223896,terrain,gpu_ms,p95,7.2472,7.1772,-0.07
+Floodplain,1337,1080,223896,terrain,wall_ms,median,8.4515,8.1664,-0.2851
+Floodplain,1337,1080,223896,terrain,wall_ms,p95,9.1478,12.0657,2.9179
+Floodplain,1337,1080,223896,valley,gpu_ms,median,14.5759,14.5229,-0.053
+Floodplain,1337,1080,223896,valley,gpu_ms,p95,15.5024,14.9735,-0.5289
+Floodplain,1337,1080,223896,valley,wall_ms,median,14.6384,14.5585,-0.0799
+Floodplain,1337,1080,223896,valley,wall_ms,p95,15.6316,15.0665,-0.5651
+Floodplain,1337,1080,223896,lean,gpu_ms,median,13.7904,13.409,-0.3814
+Floodplain,1337,1080,223896,lean,gpu_ms,p95,14.8222,13.8453,-0.9769
+Floodplain,1337,1080,223896,lean,wall_ms,median,13.888,13.4859,-0.4021
+Floodplain,1337,1080,223896,lean,wall_ms,p95,14.9604,13.9242,-1.0362
+Floodplain,1337,1440,223896,terrain,gpu_ms,median,9.9485,10.6774,0.7289
+Floodplain,1337,1440,223896,terrain,gpu_ms,p95,10.6708,11.1145,0.4437
+Floodplain,1337,1440,223896,terrain,wall_ms,median,10.0345,10.7235,0.689
+Floodplain,1337,1440,223896,terrain,wall_ms,p95,10.742,11.2064,0.4644
+Floodplain,1337,1440,223896,valley,gpu_ms,median,18.8148,20.0754,1.2606
+Floodplain,1337,1440,223896,valley,gpu_ms,p95,19.2072,20.8626,1.6554
+Floodplain,1337,1440,223896,valley,wall_ms,median,18.881,20.1761,1.2951
+Floodplain,1337,1440,223896,valley,wall_ms,p95,19.4613,20.9936,1.5323
+Floodplain,1337,1440,223896,lean,gpu_ms,median,18.3494,18.8352,0.4858
+Floodplain,1337,1440,223896,lean,gpu_ms,p95,19.2837,19.5827,0.299
+Floodplain,1337,1440,223896,lean,wall_ms,median,18.4556,18.9204,0.4648
+Floodplain,1337,1440,223896,lean,wall_ms,p95,19.5045,19.7136,0.2091
+Floodplain,1337,2160,223896,terrain,gpu_ms,median,21.6946,22.2999,0.6053
+Floodplain,1337,2160,223896,terrain,gpu_ms,p95,22.4528,23.7944,1.3416
+Floodplain,1337,2160,223896,terrain,wall_ms,median,21.7833,22.3616,0.5783
+Floodplain,1337,2160,223896,terrain,wall_ms,p95,22.5654,23.8436,1.2782
+Floodplain,1337,2160,223896,valley,gpu_ms,median,31.8745,32.642,0.7675
+Floodplain,1337,2160,223896,valley,gpu_ms,p95,32.706,33.515,0.809
+Floodplain,1337,2160,223896,valley,wall_ms,median,31.9423,32.7219,0.7796
+Floodplain,1337,2160,223896,valley,wall_ms,p95,32.8252,33.5746,0.7494
+Floodplain,1337,2160,223896,lean,gpu_ms,median,31.2085,31.0942,-0.1143
+Floodplain,1337,2160,223896,lean,gpu_ms,p95,32.9872,33.0592,0.072
+Floodplain,1337,2160,223896,lean,wall_ms,median,31.2997,31.1798,-0.1199
+Floodplain,1337,2160,223896,lean,wall_ms,p95,33.0567,33.1365,0.0798
+Floodplain,1337,810,223896,terrain,gpu_ms,median,6.6923,6.6084,-0.0839
+Floodplain,1337,810,223896,terrain,gpu_ms,p95,7.2273,7.335,0.1077
+Floodplain,1337,810,223896,terrain,wall_ms,median,8.4595,8.0819,-0.3776
+Floodplain,1337,810,223896,terrain,wall_ms,p95,10.4469,12.3105,1.8636
+Floodplain,1337,810,223896,valley,gpu_ms,median,10.7587,11.6333,0.8746
+Floodplain,1337,810,223896,valley,gpu_ms,p95,11.6961,11.8565,0.1604
+Floodplain,1337,810,223896,valley,wall_ms,median,10.8671,11.6684,0.8013
+Floodplain,1337,810,223896,valley,wall_ms,p95,11.7464,11.9885,0.2421
+Floodplain,1337,810,223896,lean,gpu_ms,median,10.1347,10.6006,0.4659
+Floodplain,1337,810,223896,lean,gpu_ms,p95,10.8078,10.8233,0.0155
+Floodplain,1337,810,223896,lean,wall_ms,median,10.2325,10.6432,0.4107
+Floodplain,1337,810,223896,lean,wall_ms,p95,10.9213,10.9598,0.0385
+Alpine meadow,9000,810,236074,terrain,gpu_ms,median,6.4991,6.4386,-0.0605
+Alpine meadow,9000,810,236074,terrain,gpu_ms,p95,7.0759,7.5522,0.4763
+Alpine meadow,9000,810,236074,terrain,wall_ms,median,8.392,8.0785,-0.3135
+Alpine meadow,9000,810,236074,terrain,wall_ms,p95,10.5723,12.2759,1.7036
+Alpine meadow,9000,810,236074,valley,gpu_ms,median,10.8493,11.2534,0.4041
+Alpine meadow,9000,810,236074,valley,gpu_ms,p95,11.1197,11.4689,0.3492
+Alpine meadow,9000,810,236074,valley,wall_ms,median,10.9173,11.2958,0.3785
+Alpine meadow,9000,810,236074,valley,wall_ms,p95,11.2342,11.6152,0.381
+Alpine meadow,9000,810,236074,lean,gpu_ms,median,10.0326,10.4645,0.4319
+Alpine meadow,9000,810,236074,lean,gpu_ms,p95,10.2858,10.6568,0.371
+Alpine meadow,9000,810,236074,lean,wall_ms,median,10.1076,10.4878,0.3802
+Alpine meadow,9000,810,236074,lean,wall_ms,p95,10.4078,10.7933,0.3855
+River gorge,0,810,163989,terrain,gpu_ms,median,6.6248,6.0673,-0.5575
+River gorge,0,810,163989,terrain,gpu_ms,p95,7.4098,7.1483,-0.2615
+River gorge,0,810,163989,terrain,wall_ms,median,8.402,8.0665,-0.3355
+River gorge,0,810,163989,terrain,wall_ms,p95,10.8931,12.316,1.4229
+River gorge,0,810,163989,valley,gpu_ms,median,9.4402,10.0838,0.6436
+River gorge,0,810,163989,valley,gpu_ms,p95,9.7265,10.4694,0.7429
+River gorge,0,810,163989,valley,wall_ms,median,9.5286,10.1391,0.6105
+River gorge,0,810,163989,valley,wall_ms,p95,9.8953,10.6164,0.7211
+River gorge,0,810,163989,lean,gpu_ms,median,8.6928,9.1043,0.4115
+River gorge,0,810,163989,lean,gpu_ms,p95,8.9582,9.5115,0.5533
+River gorge,0,810,163989,lean,wall_ms,median,8.7701,9.088,0.3179
+River gorge,0,810,163989,lean,wall_ms,p95,9.0675,9.5845,0.517
+Chalk downs,5,810,265801,terrain,gpu_ms,median,6.388,6.2973,-0.0907
+Chalk downs,5,810,265801,terrain,gpu_ms,p95,6.8986,7.5735,0.6749
+Chalk downs,5,810,265801,terrain,wall_ms,median,8.262,8.0704,-0.1916
+Chalk downs,5,810,265801,terrain,wall_ms,p95,11.7796,12.4077,0.6281
+Chalk downs,5,810,265801,valley,gpu_ms,median,8.6005,9.1125,0.512
+Chalk downs,5,810,265801,valley,gpu_ms,p95,8.9904,9.3687,0.3783
+Chalk downs,5,810,265801,valley,wall_ms,median,8.6864,9.1166,0.4302
+Chalk downs,5,810,265801,valley,wall_ms,p95,9.1696,9.5152,0.3456
+Chalk downs,5,810,265801,lean,gpu_ms,median,7.794,7.8625,0.0685
+Chalk downs,5,810,265801,lean,gpu_ms,p95,8.0683,8.451,0.3827
+Chalk downs,5,810,265801,lean,wall_ms,median,8.6151,8.6654,0.0503
+Chalk downs,5,810,265801,lean,wall_ms,p95,8.9395,9.0242,0.0847
+Lowland fen,12,810,220795,terrain,gpu_ms,median,6.487,6.1039,-0.3831
+Lowland fen,12,810,220795,terrain,gpu_ms,p95,7.194,7.7348,0.5408
+Lowland fen,12,810,220795,terrain,wall_ms,median,8.0627,8.0585,-0.0042
+Lowland fen,12,810,220795,terrain,wall_ms,p95,11.9618,11.8347,-0.1271
+Lowland fen,12,810,220795,valley,gpu_ms,median,9.2758,9.9857,0.7099
+Lowland fen,12,810,220795,valley,gpu_ms,p95,9.5559,10.2065,0.6506
+Lowland fen,12,810,220795,valley,wall_ms,median,9.3542,9.9948,0.6406
+Lowland fen,12,810,220795,valley,wall_ms,p95,9.6467,10.3507,0.704
+Lowland fen,12,810,220795,lean,gpu_ms,median,8.6732,9.1206,0.4474
+Lowland fen,12,810,220795,lean,gpu_ms,p95,8.9171,9.3956,0.4785
+Lowland fen,12,810,220795,lean,wall_ms,median,8.7423,9.0857,0.3434
+Lowland fen,12,810,220795,lean,wall_ms,p95,9.109,9.5467,0.4377
+Fire regrowth,2,810,165952,terrain,gpu_ms,median,6.3718,6.1071,-0.2647
+Fire regrowth,2,810,165952,terrain,gpu_ms,p95,7.0396,7.3863,0.3467
+Fire regrowth,2,810,165952,terrain,wall_ms,median,8.2715,8.0627,-0.2088
+Fire regrowth,2,810,165952,terrain,wall_ms,p95,12.1598,12.381,0.2212
+Fire regrowth,2,810,165952,valley,gpu_ms,median,10.9137,11.6424,0.7287
+Fire regrowth,2,810,165952,valley,gpu_ms,p95,11.1885,11.9494,0.7609
+Fire regrowth,2,810,165952,valley,wall_ms,median,10.9824,11.7006,0.7182
+Fire regrowth,2,810,165952,valley,wall_ms,p95,11.4396,12.085,0.6454
+Fire regrowth,2,810,165952,lean,gpu_ms,median,10.439,10.8712,0.4322
+Fire regrowth,2,810,165952,lean,gpu_ms,p95,10.7028,11.1094,0.4066
+Fire regrowth,2,810,165952,lean,wall_ms,median,10.5201,10.9129,0.3928
+Fire regrowth,2,810,165952,lean,wall_ms,p95,10.8027,11.2443,0.4416
+Boreal forest,1,810,221233,terrain,gpu_ms,median,6.5904,6.4098,-0.1806
+Boreal forest,1,810,221233,terrain,gpu_ms,p95,6.975,7.746,0.771
+Boreal forest,1,810,221233,terrain,wall_ms,median,8.0473,8.0659,0.0186
+Boreal forest,1,810,221233,terrain,wall_ms,p95,12.5381,12.1905,-0.3476
+Boreal forest,1,810,221233,valley,gpu_ms,median,12.7316,13.3111,0.5795
+Boreal forest,1,810,221233,valley,gpu_ms,p95,13.0331,13.5153,0.4822
+Boreal forest,1,810,221233,valley,wall_ms,median,12.8095,13.3613,0.5518
+Boreal forest,1,810,221233,valley,wall_ms,p95,13.1355,13.6505,0.515
+Boreal forest,1,810,221233,lean,gpu_ms,median,11.9982,12.3636,0.3654
+Boreal forest,1,810,221233,lean,gpu_ms,p95,12.2718,12.5641,0.2923
+Boreal forest,1,810,221233,lean,wall_ms,median,12.0768,12.3971,0.3203
+Boreal forest,1,810,221233,lean,wall_ms,p95,12.4329,12.6721,0.2392
+Hardwood forest,17,810,208936,terrain,gpu_ms,median,6.4779,6.1858,-0.2921
+Hardwood forest,17,810,208936,terrain,gpu_ms,p95,7.086,7.4306,0.3446
+Hardwood forest,17,810,208936,terrain,wall_ms,median,8.093,8.0794,-0.0136
+Hardwood forest,17,810,208936,terrain,wall_ms,p95,11.6873,12.696,1.0087
+Hardwood forest,17,810,208936,valley,gpu_ms,median,13.6699,14.1349,0.465
+Hardwood forest,17,810,208936,valley,gpu_ms,p95,13.9928,14.3354,0.3426
+Hardwood forest,17,810,208936,valley,wall_ms,median,13.7366,14.1835,0.4469
+Hardwood forest,17,810,208936,valley,wall_ms,p95,14.1513,14.461,0.3097
+Hardwood forest,17,810,208936,lean,gpu_ms,median,12.733,13.2385,0.5055
+Hardwood forest,17,810,208936,lean,gpu_ms,p95,13.1674,13.6458,0.4784
+Hardwood forest,17,810,208936,lean,wall_ms,median,12.8094,13.301,0.4916
+Hardwood forest,17,810,208936,lean,wall_ms,p95,13.2687,13.7455,0.4768

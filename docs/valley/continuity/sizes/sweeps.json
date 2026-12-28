@@ -1,0 +1,42 @@
+{
+  "near": {
+    "after": {
+      "start_pixels": 47506,
+      "end_pixels": 48460,
+      "peak_xor_pixels": 1621,
+      "peak_step": 20,
+      "peak_pct_of_initial": 3.412,
+      "steps_above_one_thousandth": 62
+    }
+  },
+  "middle": {
+    "after": {
+      "start_pixels": 48453,
+      "end_pixels": 45991,
+      "peak_xor_pixels": 1696,
+      "peak_step": 14,
+      "peak_pct_of_initial": 3.5,
+      "steps_above_one_thousandth": 64
+    }
+  },
+  "far": {
+    "after": {
+      "start_pixels": 46487,
+      "end_pixels": 48865,
+      "peak_xor_pixels": 2226,
+      "peak_step": 14,
+      "peak_pct_of_initial": 4.788,
+      "steps_above_one_thousandth": 46
+    }
+  },
+  "cull": {
+    "after": {
+      "start_pixels": 48865,
+      "end_pixels": 0,
+      "peak_xor_pixels": 2705,
+      "peak_step": 33,
+      "peak_pct_of_initial": 5.536,
+      "steps_above_one_thousandth": 36
+    }
+  }
+}

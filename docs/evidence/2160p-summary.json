@@ -1,0 +1,261 @@
+{
+  "resolution": [
+    3840,
+    2160
+  ],
+  "rows": 3240,
+  "variants": {
+    "ground": {
+      "pooled": {
+        "wall_ms": {
+          "median": 14.1342,
+          "p95": 14.3822
+        },
+        "game_ms": {
+          "median": 0.458,
+          "p95": 0.735
+        },
+        "render_ms": {
+          "median": 14.1278,
+          "p95": 27.2095
+        },
+        "gpu_ms": {
+          "median": 13.9427,
+          "p95": 14.145
+        },
+        "draws": null,
+        "primitives": null
+      },
+      "passes": [
+        {
+          "wall_ms": {
+            "median": 14.1232,
+            "p95": 14.3897
+          },
+          "game_ms": {
+            "median": 0.4336,
+            "p95": 0.7374
+          },
+          "render_ms": {
+            "median": 14.1025,
+            "p95": 27.0787
+          },
+          "gpu_ms": {
+            "median": 13.9303,
+            "p95": 14.1488
+          },
+          "draws": null,
+          "primitives": null
+        },
+        {
+          "wall_ms": {
+            "median": 14.1573,
+            "p95": 14.3802
+          },
+          "game_ms": {
+            "median": 0.5186,
+            "p95": 0.7562
+          },
+          "render_ms": {
+            "median": 14.1432,
+            "p95": 27.252
+          },
+          "gpu_ms": {
+            "median": 13.9556,
+            "p95": 14.151
+          },
+          "draws": null,
+          "primitives": null
+        },
+        {
+          "wall_ms": {
+            "median": 14.1279,
+            "p95": 14.3792
+          },
+          "game_ms": {
+            "median": 0.4617,
+            "p95": 0.6216
+          },
+          "render_ms": {
+            "median": 14.1278,
+            "p95": 27.2677
+          },
+          "gpu_ms": {
+            "median": 13.9469,
+            "p95": 14.1238
+          },
+          "draws": null,
+          "primitives": null
+        }
+      ]
+    },
+    "full": {
+      "pooled": {
+        "wall_ms": {
+          "median": 38.9274,
+          "p95": 41.8274
+        },
+        "game_ms": {
+          "median": 0.4618,
+          "p95": 0.6239
+        },
+        "render_ms": {
+          "median": 38.9181,
+          "p95": 80.707
+        },
+        "gpu_ms": {
+          "median": 38.7733,
+          "p95": 41.6139
+        },
+        "draws": null,
+        "primitives": null
+      },
+      "passes": [
+        {
+          "wall_ms": {
+            "median": 38.9497,
+            "p95": 41.8058
+          },
+          "game_ms": {
+            "median": 0.4426,
+            "p95": 0.5595
+          },
+          "render_ms": {
+            "median": 38.851,
+            "p95": 80.7778
+          },
+          "gpu_ms": {
+            "median": 38.7785,
+            "p95": 41.6256
+          },
+          "draws": null,
+          "primitives": null
+        },
+        {
+          "wall_ms": {
+            "median": 38.9264,
+            "p95": 41.7563
+          },
+          "game_ms": {
+            "median": 0.4909,
+            "p95": 0.6659
+          },
+          "render_ms": {
+            "median": 38.9188,
+            "p95": 80.594
+          },
+          "gpu_ms": {
+            "median": 38.8624,
+            "p95": 41.5366
+          },
+          "draws": null,
+          "primitives": null
+        },
+        {
+          "wall_ms": {
+            "median": 38.9092,
+            "p95": 41.9067
+          },
+          "game_ms": {
+            "median": 0.4634,
+            "p95": 0.5826
+          },
+          "render_ms": {
+            "median": 39.0502,
+            "p95": 80.6578
+          },
+          "gpu_ms": {
+            "median": 38.7104,
+            "p95": 41.6484
+          },
+          "draws": null,
+          "primitives": null
+        }
+      ]
+    },
+    "adaptive": {
+      "pooled": {
+        "wall_ms": {
+          "median": 22.972,
+          "p95": 23.875
+        },
+        "game_ms": {
+          "median": 0.4349,
+          "p95": 0.6635
+        },
+        "render_ms": {
+          "median": 22.9567,
+          "p95": 45.3653
+        },
+        "gpu_ms": {
+          "median": 22.7903,
+          "p95": 23.6806
+        },
+        "draws": null,
+        "primitives": null
+      },
+      "passes": [
+        {
+          "wall_ms": {
+            "median": 22.9584,
+            "p95": 23.8243
+          },
+          "game_ms": {
+            "median": 0.4227,
+            "p95": 0.5292
+          },
+          "render_ms": {
+            "median": 22.9662,
+            "p95": 44.9648
+          },
+          "gpu_ms": {
+            "median": 22.7637,
+            "p95": 23.6358
+          },
+          "draws": null,
+          "primitives": null
+        },
+        {
+          "wall_ms": {
+            "median": 22.9962,
+            "p95": 23.8898
+          },
+          "game_ms": {
+            "median": 0.4863,
+            "p95": 0.6878
+          },
+          "render_ms": {
+            "median": 22.9359,
+            "p95": 45.5575
+          },
+          "gpu_ms": {
+            "median": 22.8278,
+            "p95": 23.7131
+          },
+          "draws": null,
+          "primitives": null
+        },
+        {
+          "wall_ms": {
+            "median": 22.9634,
+            "p95": 23.8709
+          },
+          "game_ms": {
+            "median": 0.4429,
+            "p95": 0.6508
+          },
+          "render_ms": {
+            "median": 22.9474,
+            "p95": 45.3828
+          },
+          "gpu_ms": {
+            "median": 22.7894,
+            "p95": 23.6778
+          },
+          "draws": null,
+          "primitives": null
+        }
+      ]
+    }
+  }
+}
