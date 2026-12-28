@@ -35,6 +35,8 @@ public:
     int32 WeatherChoice=-1;
     float Land=0,Summit=0;
     double Last=0;
+    FTransform HeldView;
+    double HeldBearing=0;
     FVector2D Start;
     FString Directory,Rows;
     explicit FValleyCapture(EMode Type,AValleyWalker& P) : Mode(Type)
@@ -286,19 +288,45 @@ public:
         if(I==Finish+296 && (P.TourTime<=0 || P.Route!=EValleyRoute::Weather || P.View!=13))
         { End(false); return; }
         Key(EKeys::Enter,Finish+302);
+        Key(EKeys::Right,Finish+305,3);
+        Key(EKeys::W,Finish+305,3);
         if(I==Finish+310 && (P.TourTime>=0 || !P.Sky.IsValid() || P.Sky->Seed!=18 || P.Sky->WindRate!=0.f))
         { End(false); return; }
+        if(I==Finish+310)
+        {
+            HeldView=P.Eye->GetComponentTransform();
+            HeldBearing=P.Sky->GetActorRotation().Yaw;
+        }
         Key(EKeys::Period,Finish+312);
         if(I==Finish+318 && (P.Sky->Seed!=19 || P.CloudKind!=0 || F.GetPatchCount()!=Count || F.Seed!=1337))
         { End(false); return; }
         Key(EKeys::Comma,Finish+320);
+        if((I==Finish+318 || I==Finish+325) &&
+           (!HeldView.Equals(P.Eye->GetComponentTransform(),.001) ||
+            !FMath::IsNearlyEqual(HeldBearing,P.Sky->GetActorRotation().Yaw,.001)))
+        { End(false); return; }
         Key(EKeys::B,Finish+326);
         if(I==Finish+330 && (P.Sky->Seed!=18 || P.Sky->WindRate!=P.CloudRate || !P.bWind))
         { End(false); return; }
         Key(EKeys::Period,Finish+333);
         Key(EKeys::LeftShift,Finish+340,6);
         Key(EKeys::Z,Finish+342);
-        if(I==Finish+352) End(P.CloudMode==-1 && !P.PreviewCloudSeed.IsSet() && P.Sky->Seed==18);
+        if(I==Finish+352)
+        {
+            if(P.CloudMode!=-1 || P.PreviewCloudSeed.IsSet() || P.Sky->Seed!=18) { End(false); return; }
+            HeldView=P.Eye->GetComponentTransform();
+            P.Timer=0;
+        }
+        Key(EKeys::Backslash,Finish+355,54);
+        if(I==Finish+402 || I==Finish+457)
+        {
+            const bool Comparing=I==Finish+402;
+            if(P.bComparingSky!=Comparing || !P.Sky.IsValid() || P.Sky->Clouds->IsVisible()==Comparing ||
+               P.Sky->Seed!=18 || !HeldView.Equals(P.Eye->GetComponentTransform(),.001))
+            { End(false); return; }
+            Shot(Comparing?TEXT("previous-sky"):TEXT("restored-sky"));
+        }
+        if(I>=Finish+458 && !FScreenshotRequest::IsScreenshotRequested()) End();
     }
 
     static void Treatment(AValleyWalker& P,int V)

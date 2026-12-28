@@ -22,7 +22,8 @@ To see the grass blend into the snowy riverbank, start at seed **1337**, press *
 | Enter | Start or stop the sky tour. Each shot follows 54 seconds of wind in 3.6 seconds |
 | Space | Frame the clouds and switch between two altitudes. The first view of a sea of clouds is above it |
 | Z / Shift Z | Step through eight cloud types and clear sky / restore weather and light for the seed and season |
-| , / . | Previous or next cloud seed for the current family. The landscape stays in place |
+| , / . | Previous or next cloud seed for the current family. The camera and landscape stay in place |
+| Hold backslash | Show the original sky. Release to return to the same cloud and wind clock |
 | - / = | Lower or raise the distant range in steps of 0.05. The trees and river stay in place |
 | 9 / 0 | Look down on the watershed or visit the lower reach |
 | H | Toggle the overhead view |

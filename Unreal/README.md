@@ -4,7 +4,7 @@
 
 On macOS, [build the plugin](#build-and-reproduce) once, then double-click [Play Meadow](../Play%20Meadow.command). You can also open [Meadow.uproject](Meadow/Meadow.uproject) and press **Play**.
 
-Press **Enter** for the sky tour, **O** for the overlook or **I** for the mountains. **Comma** and **period** change just the cloud seed. **B** pauses wind. **U** visits eight habitats, **L** stays in one valley and **C** shows the controls. [All controls and seeds](Meadow/PLAY.md) · [Play Clouds](../Play%20Clouds.command) · [Winter ridge](../Play%20Winter%20Ridge.command)
+Press **Enter** for the sky tour, **O** for the overlook or **I** for the mountains. **Comma** and **period** change just the cloud seed. **B** pauses wind. Hold **backslash** to see the original sky and release it to bring back the clouds. **U** visits eight habitats, **L** stays in one valley and **C** shows the controls. [All controls and seeds](Meadow/PLAY.md) · [Play Clouds](../Play%20Clouds.command) · [Winter ridge](../Play%20Winter%20Ridge.command)
 
 ![Summer riverbank below the mountains on seed 1337](../docs/mountains/bank.webp)
 
@@ -175,7 +175,7 @@ Build the native Apple silicon game with `python3 Unreal/Scripts/standalone.py`.
 
 The capture tool supports `stills`, `atlas`, `look`, `film`, `journey`, `summits`, `weather`, `skies`, `walk`, `stress`, `ranges`, `skybench` and `bench`. Add `--app` for the signed game. `--startup` exercises its configured startup map. `--label Example` writes into `Unreal/Meadow/Saved/ValleyCapture/Example`. Movie modes use ffmpeg and ffprobe. `--keep-frames` retains the source PNGs. For lower river rapids use `look --seed 0 --view 0 --light day`.
 
-To edit the cloud material, change [CloudAir](Materials/CloudAir.hlsl) or [CloudLight](Materials/CloudLight.hlsl) and run `python3 Unreal/Scripts/meadow.py bake --clouds-only` with Node.js available. A full bake also runs Node to regenerate the noise tile. The [compute shaders](GrassEngine/Shaders/Private/CloudField.usf) load directly from the plugin. The prebuilt material and volumes ship with the plugin. Playing the sample requires no JavaScript runtime.
+To edit the cloud material, change [CloudAir](Materials/CloudAir.hlsl) or [CloudLight](Materials/CloudLight.hlsl) and run `python3 Unreal/Scripts/meadow.py bake --clouds-only`. The editor generates the [noise tile](GrassEngine/Source/GrassEngineEditor/Private/CloudCells.h) in C++. The [compute shaders](GrassEngine/Shaders/Private/CloudField.usf) load directly from the plugin. The material and noise volume come prebuilt.
 
 To check the winter transition at the camera position used in the comparison, run the following commands. The first saves a single frame. The next two measure four 65-step sweeps. The [comparison guide](../docs/valley/continuity/README.md) explains the control renders.
 

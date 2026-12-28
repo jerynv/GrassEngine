@@ -6,11 +6,21 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Misc/CommandLine.h"
+#if WITH_EDITOR
+#include "Materials/MaterialInterface.h"
+#include "MaterialShared.h"
+#include "ShaderCore.h"
+#endif
 
 namespace
 {
 // This channel is independent of plant placement and terrain generation.
 // The starting valley shares the original Cloud Lab demonstration seed.
+int32 DefaultCloudSeed(int32 Landscape)
+{
+    return int32(uint32(Landscape)-1337u+18u);
+}
+
 int ChooseWeather(int32 Key,const ARiverValley& Field)
 {
     const uint32 Roll=GrassModel::hash(uint32(Key)^GrassModel::hash(uint32(Field.Seed)))%100;
@@ -36,24 +46,42 @@ FString AValleyWalker::WeatherName() const
     return FString(Names[CloudKind])+(CloudMode<0?TEXT("  /  Seasonal"):TEXT(""));
 }
 
+void AValleyWalker::ShowCloudLayer(bool bCompare)
+{
+    // Toggle the two demo components without moving the sun, camera or wind
+    // clock. The hidden volume stays resident so releasing the key is instant.
+    bComparingSky=bCompare;
+    for(TActorIterator<AVolumetricCloud> It(GetWorld());It;++It)
+        if(auto* Old=It->FindComponentByClass<UVolumetricCloudComponent>())
+        {
+#if WITH_EDITOR
+            // The editor defers shaders for hidden components until first use.
+            // Queue the comparison material while the demo loads.
+            if(!Sky.IsValid() && Old->GetMaterial())
+            {
+                const auto Platform=GetFeatureLevelShaderPlatform_Checked(GetWorld()->GetFeatureLevel());
+                if(auto* Resource=Old->GetMaterial()->GetMaterialResource(Platform))
+                    Resource->SubmitCompileJobs_GameThread(EShaderCompileJobPriority::Normal);
+            }
+#endif
+            Old->SetViewSampleCountScale(.5f);
+            Old->SetVisibility(bCompare || CloudKind==9);
+        }
+    if(Sky.IsValid()) Sky->Clouds->SetVisibility(!bCompare && CloudKind<8);
+}
+
 void AValleyWalker::Weather()
 {
     const int32 Key=CloudSeed();
     CloudKind=CurrentWeather();
-
-    // Only the demo controls its old sky. Retain it for side-by-side measurements.
-    for(TActorIterator<AVolumetricCloud> It(GetWorld());It;++It)
-        if(auto* Old=It->FindComponentByClass<UVolumetricCloudComponent>())
-        {
-            Old->SetViewSampleCountScale(.5f);
-            Old->SetVisibility(CloudKind==9);
-        }
-    if(Sky.IsValid()) Sky->Clouds->SetVisibility(CloudKind<8);
+    ShowCloudLayer(false);
     if(CloudKind>=8) return;
 
     const float Altitudes[]={2.21f,1.97f,5.44f,2.94f,2.32f,2.4f,1.65f,.57f};
     const float Distances[]={8.7f,16.6f,13.7f,10.7f,10.1f,7.6f,14.1f,6.9f};
-    const float Yaw=91.f+13.f*(GrassModel::random01(uint32(Key),121)-.5f);
+    // Keep the wind axis and the sky camera anchored to the valley when
+    // the player changes only the shape of a cloud.
+    const float Yaw=91.f+13.f*(GrassModel::random01(uint32(DefaultCloudSeed(Field->Seed)),121)-.5f);
     const FTransform Transform(FRotator(0,Yaw,0),FVector::ZeroVector);
     const bool NewSky=!Sky.IsValid();
     if(NewSky)
@@ -93,7 +121,7 @@ void AValleyWalker::Weather()
 
 int32 AValleyWalker::CloudSeed() const
 {
-    return PreviewCloudSeed.Get(WeatherSeed.Get(int32(uint32(Field->Seed)-1337u+18u)));
+    return PreviewCloudSeed.Get(WeatherSeed.Get(DefaultCloudSeed(Field->Seed)));
 }
 
 int32 AValleyWalker::CurrentWeather() const

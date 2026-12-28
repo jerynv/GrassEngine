@@ -79,7 +79,7 @@ def execute(args):
     artifacts = dict(stress=[],look=['view.png'],bench=['frames.csv'],ranges=['frames.csv'],
                      skybench=['frames.csv','clear.png','original.png','clouds.png'],
                      skies=[f'sky-{i}.png' for i in range(8)],walk=[name+'.png' for name in
-                     ('controls','guide','entry','reseeded')],stills=[name+'.png' for name in STILLS],
+                     ('controls','guide','entry','reseeded','previous-sky','restored-sky')],stills=[name+'.png' for name in STILLS],
                      atlas=[f'plant-{i:02}.png' for i in range(22)]+[f'state-{i}.png' for i in range(5)],
                      **{mode:[f'{mode}-{i:04d}.png' for i in range(frames)] for mode,(frames,_) in MOVIES.items()})
     shutil.copy2(log,dest/log.name)

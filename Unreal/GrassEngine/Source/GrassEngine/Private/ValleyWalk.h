@@ -63,11 +63,13 @@ private:
     int32 AppliedLight=0;
     int32 LitSeed=0;
     TWeakObjectPtr<AGrassCloudSky> Sky;
+    bool bComparingSky=false;
     int32 CloudMode=-1,CloudKind=0,CloudQuality=1;
     TOptional<int32> WeatherSeed,PreviewCloudSeed;
     float CloudRate=1;
     int32 CloudSeed() const;
     int32 CurrentWeather() const;
+    void ShowCloudLayer(bool bCompare);
     void Weather();
     void WeatherView(int32 Cut,float Motion);
     FString WeatherName() const;

@@ -636,6 +636,8 @@ void AValleyWalker::ReadInput(APlayerController& PC,float Dt)
         LightValley();
     }
     Timer=FMath::Max(0.f,Timer-Dt);
+    const bool Compare=CloudKind<8 && TourTime<0 && !bTyping && PC.IsInputKeyDown(EKeys::Backslash);
+    if(Compare!=bComparingSky) ShowCloudLayer(Compare);
     const auto Tap=[&](FKey Key){return PC.WasInputKeyJustPressed(Key);};
     const FKey Digits[]={EKeys::Zero,EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,
                          EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine};
@@ -753,7 +755,7 @@ void AValleyWalker::ReadInput(APlayerController& PC,float Dt)
         }
         bGuide=bControls=false;
         if(Tap(EKeys::SpaceBar)) Place(View==13?14:13);
-        else if(View>=13) Place(View);
+        else if(View>=13 && !ShapeStep) Place(View);
         const FString Shape=CloudKind<8?FString::Printf(TEXT("    /    Cloud seed %d"),CloudSeed()):FString();
         Notify(WeatherName()+Shape+TEXT("       Z   Weather       Shift Z   Auto       K   Light"));
     }
