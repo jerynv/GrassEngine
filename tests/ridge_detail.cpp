@@ -1,4 +1,5 @@
 #include "RangeRefinement.h"
+#include "RangeView.h"
 #include "FellHabitat.h"
 #include <cassert>
 #include <chrono>
@@ -134,6 +135,36 @@ static void exercise(uint32_t seed,bool forceBorder)
         if(std::abs(std::get<1>(a))==Outer*100 && std::get<1>(a)==std::get<1>(b)) continue;
         assert(edge.second==2);
     }
+    if(!forceBorder)
+    {
+        Node crest{};
+        for(const Mesh& mesh:meshes)
+            for(const Node& p:mesh.nodes) if(p.z>crest.z) crest=p;
+        auto height=[&](double x,double y,float& z)
+        {
+            Vec n;
+            if(!ground.sampleCentimetres(x*100,y*100,z,n)) return false;
+            z*=.01f;
+            return true;
+        };
+        // The old second End stop faced a wall 18 m away on seed INT32_MIN.
+        // Check the actual triangles every metre between the selection probes.
+        const auto view=shoulder(crest.x*.01,crest.y*.01,height);
+        float floor;
+        assert(height(view.x,view.y,floor));
+        for(int side:{-15,0,15})
+        {
+            const double yaw=(view.heading+side)*GrassModel::Tau/360.;
+            const double slope=std::tan(Lookout::Pitch*GrassModel::Tau/360.);
+            for(int d=1;d<=200;++d)
+            {
+                float z;
+                assert(height(view.x+d*std::cos(yaw),view.y+d*std::sin(yaw),z));
+                assert(z<floor+Lookout::Eye+slope*d);
+            }
+        }
+        std::printf("upper slope %u | %.1f m, view clear for 200 m\n",seed,floor);
+    }
     // Each outcrop takes its own footing from the refined surface, even
     // on the far side of sector boundaries. The seed must replay exactly.
     auto sample=[&](float x,float y,float& z,Vec& n)
@@ -168,4 +199,5 @@ int main()
 {
     exercise(1337,false);
     exercise(9000,true);
+    exercise(0x80000000u,false);
 }

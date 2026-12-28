@@ -2,6 +2,7 @@
 #include "RiverValley.h"
 #include "GrassCloudSky.h"
 #include "MountainModel.h"
+#include "RangeView.h"
 #include "Highlands.h"
 #include "Camera/CameraComponent.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
@@ -307,11 +308,25 @@ void AValleyWalker::Place(int32 Number,float Motion)
     {
         const FVector2D Crest(Field->SummitMetres);
         const FVector2D Axis=Crest.GetSafeNormal();
-        const double Radius=Number==20?931.:Number==21?Crest.Size()*.87:Crest.Size()-.85;
-        XY=Axis*Radius+FVector2D(Axis.Y,-Axis.X)*(Motion*14.);
-        Heading=FMath::RadiansToDegrees(FMath::Atan2(Axis.Y,Axis.X))+(Number==22?174.5f:Number==21?109.f:0.f);
-        Tilt=Number==20?3.f:Number==21?-14.f:-18.f;
-        Elevation=Number==20?4.f:Number==21?12.f:3.5f;
+        if(Number==21)
+        {
+            const auto Viewpoint=Valley::Mountain::shoulder(Crest.X,Crest.Y,[this](double X,double Y,float& Z)
+            {
+                if(!Field->SampleWalkingSurface(FVector2D(X,Y)*100.,Z)) return false;
+                Z*=.01f;
+                return true;
+            });
+            XY=FVector2D(Viewpoint.x,Viewpoint.y);
+            Heading=Viewpoint.heading;
+        }
+        else
+        {
+            XY=Axis*(Number==20?931.:Crest.Size()-.85);
+            Heading=FMath::RadiansToDegrees(FMath::Atan2(Axis.Y,Axis.X))+(Number==22?174.5f:0.f);
+        }
+        XY+=FVector2D(Axis.Y,-Axis.X)*(Motion*14.);
+        Tilt=Number==20?3.f:Number==21?Valley::Mountain::Lookout::Pitch:-18.f;
+        Elevation=Number==20?4.f:Number==21?Valley::Mountain::Lookout::Eye:3.5f;
         Lens=Number==22?73:76;
     }
     else if(Number==0)
