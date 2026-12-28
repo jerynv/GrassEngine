@@ -261,6 +261,42 @@ def floodplain(grain, bed, crag):
     return g.finish()
 
 
+def cloud_assets():
+    path = u.Paths.convert_relative_path_to_full(u.Paths.project_dir() + 'cells.dat')
+    cells = save(baker.bake_cloud_cells(path))
+    g = Graph('/GrassEngine/Valley', 'M_CloudLab')
+    g.mat.set_editor_property('material_domain', u.MaterialDomain.MD_VOLUME)
+    g.mat.set_editor_property('used_with_volumetric_cloud', True)
+    g.mat.set_editor_property('blend_mode', u.BlendMode.BLEND_ADDITIVE)
+
+    def volume(name):
+        return g.node(u.MaterialExpressionTextureObjectParameter, texture=cells, parameter_name=name,
+                      sampler_type=u.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+
+    advanced = g.node(u.MaterialExpressionVolumetricAdvancedMaterialOutput,
+                      ray_march_volume_shadow=False, multi_scattering_approximation_octave_count=0)
+    seconds = g.custom('return T*Clock.x+Clock.y;', out=1, T=g.node(u.MaterialExpressionTime),
+                       Clock=g.vector('Clock',1,0,0,0))
+    common = dict(Cells=volume('Cells'), CloudField=volume('CloudField'), Seconds=seconds,
+                  Span=g.vector('Span',11.6,7.5,11.6,0), Axis=g.vector('Axis',0,1,12,0),
+                  NoiseOrigin=g.vector('NoiseOrigin',0,0,0,0), Band=g.vector('Band',1,2,0,0),
+                  Optics=g.vector('Optics',36,1.38,1,0), ViewDir=g.node(u.MaterialExpressionCameraVectorWS))
+    air = g.custom('CloudAir.hlsl', out=4, WorldCm=g.node(u.MaterialExpressionWorldPosition),
+                   Anchor=g.vector('Anchor',0,0,2,0), Flow=g.vector('Flow',.36,.55,.32,0),
+                   ShadowCm=(g.node(u.MaterialExpressionCloudSampleAttribute), 'ShadowSampleDistance'),
+                   HighWisps=g.scalar('HighWisps',.55), **common)
+    assert lib.connect_material_expressions(air, '', advanced, 'ConservativeDensity')
+    cache = g.node(u.MaterialExpressionVolumetricAdvancedMaterialInput)
+    out = g.custom('CloudLight.hlsl', out=4, SampleData=(cache, 'ConservativeDensity as Float4'),
+                   CloudLight=volume('CloudLight'), LocalSun=g.vector('LocalSun',.6,.8,0,0),
+                   SkyFill=g.vector('SkyFill',.32,.52,.83,0), SunKey=g.vector('SunKey',2.68,2.53,2.32,0),
+                   Scatter=g.scalar('Scatter'), **common)
+    g.connect(g.constant(0),prop.MP_BASE_COLOR)
+    g.connect(g.mask(out,'rgb'),prop.MP_EMISSIVE_COLOR)
+    g.connect(g.mask(out,'a'),prop.MP_SUBSURFACE_COLOR)
+    g.finish()
+
+
 def timber_material(pines):
     g = Graph('/GrassEngine/Valley', 'M_Timberline')
     g.mat.set_editor_property('two_sided', True)
@@ -540,7 +576,10 @@ def build():
     u.log('GRASS_BAKE_PASS')
 
 
-if '-MountainBake' in u.SystemLibrary.get_command_line():
+if '-CloudBake' in u.SystemLibrary.get_command_line():
+    cloud_assets()
+    u.log('CLOUD_BAKE_PASS')
+elif '-MountainBake' in u.SystemLibrary.get_command_line():
     grain = u.load_asset('/GrassEngine/Valley/T_Minerals')
     crag = save(baker.bake_crag_tile())
     floodplain(grain,u.load_asset('/GrassEngine/Valley/T_GrassBed'),crag)
@@ -548,4 +587,5 @@ if '-MountainBake' in u.SystemLibrary.get_command_line():
     timber_material(save(baker.bake_pine_tile()))
     u.log('MOUNTAIN_BAKE_PASS')
 else:
+    cloud_assets()
     build()

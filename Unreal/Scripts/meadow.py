@@ -1,6 +1,7 @@
 """Run one Grass Engine demo operation with Unreal Engine 5.8 on macOS."""
 from pathlib import Path
 import argparse
+import hashlib
 import os
 import shutil
 import subprocess
@@ -52,7 +53,7 @@ def package():
             print(output)
 
 
-def bake(mountains_only=False):
+def bake(mountains_only=False, clouds_only=False):
     # Loading the original plugin roots its default materials in the class default
     # object. Generate fresh packages elsewhere, then copy only verified outputs.
     OUTPUT.mkdir(parents=True, exist_ok=True)
@@ -64,8 +65,14 @@ def bake(mountains_only=False):
         (stage/'Content').mkdir()
         shutil.copy2(PROJECT,stage/PROJECT.name)
         shutil.copy2(PLUGIN/'GrassEngine.uplugin',plugin)
-        for folder in ('Binaries','Source'):
+        for folder in ('Binaries','Source','Shaders'):
             shutil.copytree(PLUGIN/folder,plugin/folder)
+        if not mountains_only:
+            generator = shutil.copyfile(ROOT/'Materials/CloudLab/noise.mjs',stage/'noise.mjs')
+            subprocess.run(['node',generator], check=True)
+            digest = hashlib.sha256((stage/'cells.dat').read_bytes()).hexdigest()
+            if digest != '1f62e8a3113dd96e9e565e914339633fea536b6f9561971172fab699b1928daf':
+                raise ValueError('Generated 96³ cells differ from Cloud Lab')
         if mountains_only:
             materials = plugin/'Content/Valley'
             materials.mkdir(parents=True)
@@ -76,7 +83,15 @@ def bake(mountains_only=False):
                    '-run=pythonscript','-script='+str(ROOT/'Scripts/bake_meadow.py'),'-abslog='+str(log)]
         if mountains_only:
             command.append('-MountainBake')
+        if clouds_only:
+            command.append('-CloudBake')
         subprocess.run(command,check=True,env={**os.environ,'LC_ALL':'C'})
+        if clouds_only:
+            assert 'CLOUD_BAKE_PASS' in log.read_text(errors='replace'),log
+            for name in ('M_CloudLab.uasset','T_CloudCells.uasset'):
+                shutil.copy2(plugin/'Content/Valley'/name,PLUGIN/'Content/Valley'/name)
+            print(log)
+            return
         if mountains_only:
             assert 'MOUNTAIN_BAKE_PASS' in log.read_text(errors='replace'), log
             for asset in ('M_Mountain.uasset','T_Crag.uasset','M_Floodplain.uasset','M_Timberline.uasset','T_Pines.uasset'):
@@ -90,7 +105,7 @@ def bake(mountains_only=False):
         outputs.extend((plugin/'Content/Meadow'/name,PLUGIN/'Content/Meadow'/name)
                        for name in ('M_Blade.uasset','SM_Sward.uasset','SM_Fescue.uasset','MF_GrassCover.uasset'))
         valley = sorted((plugin/'Content/Valley').glob('*.uasset'))
-        assert len(valley)==71, [path.name for path in valley]
+        assert len(valley)==73, [path.name for path in valley]
         outputs.extend((src,PLUGIN/'Content/Valley'/src.name) for src in valley)
         assert all(src.stat().st_size>0 for src,_ in outputs)
         for src, dst in outputs:
@@ -193,11 +208,13 @@ if __name__ == '__main__':
     parser.add_argument('--sizes', action='store_true', help='Vary clump proportions in the continuity sweep')
     parser.add_argument('--height',type=int,choices=[900,1080,1440,2160],default=900,
                         help='16:9 render height for standalone benchmarks')
-    parser.add_argument('--mountains-only',action='store_true',help='Rebuild the two mountain textures and three materials')
+    subset = parser.add_mutually_exclusive_group()
+    subset.add_argument('--mountains-only',action='store_true',help='Rebuild the two mountain textures and three materials')
+    subset.add_argument('--clouds-only',action='store_true',help='Rebuild the cloud field texture and volume material')
     args = parser.parse_args()
     action = args.action
-    if args.mountains_only and action!='bake':
-        parser.error('Use --mountains-only with bake')
+    if (args.mountains_only or args.clouds_only) and action!='bake':
+        parser.error('Asset subsets require bake')
     if args.sizes and action!='continuity':
         parser.error('Use --sizes with continuity')
     if args.app and action in ('check','package','bake'):
@@ -211,6 +228,6 @@ if __name__ == '__main__':
     if action == 'package':
         package()
     elif action == 'bake':
-        bake(args.mountains_only)
+        bake(args.mountains_only, args.clouds_only)
     else:
         execute(action,args.lean,args.detail_scale,args.app,args.height,args.sizes)

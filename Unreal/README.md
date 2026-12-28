@@ -4,9 +4,19 @@
 
 On macOS, [build the plugin](#build-and-reproduce) once, then double-click [Play Meadow](../Play%20Meadow.command). You can also open [Meadow.uproject](Meadow/Meadow.uproject) and press **Play**.
 
-Press **O** for the overlook or **I** for the mountain tour. **U** visits eight habitats, **L** stays in one valley and **C** shows the controls. [All controls and seeds](Meadow/PLAY.md) · [Winter ridge](../Play%20Winter%20Ridge.command)
+Press **Enter** for the sky tour, **O** for the overlook or **I** for the mountains. **Comma** and **period** change just the cloud seed. **B** pauses wind. **U** visits eight habitats, **L** stays in one valley and **C** shows the controls. [All controls and seeds](Meadow/PLAY.md) · [Play Clouds](../Play%20Clouds.command) · [Winter ridge](../Play%20Winter%20Ridge.command)
 
 ![Summer riverbank below the mountains on seed 1337](../docs/mountains/bank.webp)
+
+## Place a sky
+
+In a level with **Sky Atmosphere**, a movable directional light and a skylight, disable the existing **Volumetric Cloud** and add **Grass Cloud Sky**. Leave the actor at sea level and turn it to point the main cloud bank down the valley. Set **Sun** if there is more than one directional light.
+
+Start with **Cumulus**, seed `18`, **Distance Km** `8.7` and **Base Altitude Km** `2.21`. The actor measures these distances in kilometres. **Size** scales the cloud about its base. **Shear** stretches the upper lobes, **Lift** changes how they rise and **Swirl** turns the air around the vertical axis. **High Wisps** adds a second current above the bank.
+
+In Blueprint, call **Set Weather** with a signed seed and a family. After changing other properties, call **Update Clouds**. **Set Wind Rate** preserves the current pose at the new speed. Use a rate of zero and **Set Weather Time** to hold a particular second. The actor follows the light as it turns in play. To project cloud shadows, enable **Cast Cloud Shadows** on your directional light. Only the demo configures the sun, shadows and atmosphere for you.
+
+For a camera above the valley, set **Mountain View Height Metres** on **River Valley** to its maximum altitude and click **Rebuild Mountains**. The sky view uses 1,800 m. [Clouds, captures and timings](../docs/clouds/README.md)
 
 ## Generate a landscape in a project
 
@@ -148,6 +158,10 @@ python3 Unreal/Scripts/measure_transitions.py Unreal/Meadow/Saved/GrassCapture/S
 python3 Unreal/Scripts/valley.py play --seed 9000 --view 11 --light day
 python3 Unreal/Scripts/valley.py look --view 12 --seed 1337 --relief 1.15
 python3 Unreal/Scripts/valley.py summits
+python3 Unreal/Scripts/valley.py look --view 13 --cloud cumulus --cloud-seed 18 --cloud-time 2
+python3 Unreal/Scripts/valley.py skies --light silver --cloud-quality cinematic --cloud-time 18
+python3 Unreal/Scripts/valley.py weather
+python3 Unreal/Scripts/valley.py skybench --view 13 --cloud cumulus --light day
 python3 Unreal/Scripts/valley.py ranges --view 11
 python3 Unreal/Scripts/valley.py play --seed 17 --season autumn
 python3 Unreal/Scripts/valley.py walk
@@ -159,7 +173,9 @@ The first command runs Unreal's BuildPlugin, updates the editor modules and writ
 
 Build the native Apple silicon game with `python3 Unreal/Scripts/standalone.py`. It uses the installed engine's bundled .NET 10 and Xcode. It stages a project copy, compiles, cooks, generates the app bundle with UnrealBuildTool, packages and verifies the signature. An existing `Dist/Meadow.app` is preserved. Move it before requesting a fresh build. The app is locally signed for development and is not notarized for distribution.
 
-The capture tool supports `stills`, `atlas`, `look`, `film`, `journey`, `summits`, `walk`, `stress`, `ranges` and `bench`. Add `--app` for the signed game. `--startup` exercises its configured startup map. `--label Example` writes into `Unreal/Meadow/Saved/ValleyCapture/Example`. Movie modes use ffmpeg and ffprobe. `--keep-frames` retains the source PNGs. For lower river rapids use `look --seed 0 --view 0 --light day`.
+The capture tool supports `stills`, `atlas`, `look`, `film`, `journey`, `summits`, `weather`, `skies`, `walk`, `stress`, `ranges`, `skybench` and `bench`. Add `--app` for the signed game. `--startup` exercises its configured startup map. `--label Example` writes into `Unreal/Meadow/Saved/ValleyCapture/Example`. Movie modes use ffmpeg and ffprobe. `--keep-frames` retains the source PNGs. For lower river rapids use `look --seed 0 --view 0 --light day`.
+
+To edit the cloud material, change [CloudAir](Materials/CloudAir.hlsl) or [CloudLight](Materials/CloudLight.hlsl) and run `python3 Unreal/Scripts/meadow.py bake --clouds-only` with Node.js available. A full bake also runs Node to regenerate the noise tile. The [compute shaders](GrassEngine/Shaders/Private/CloudField.usf) load directly from the plugin. The prebuilt material and volumes ship with the plugin. Playing the sample requires no JavaScript runtime.
 
 To check the winter transition at the camera position used in the comparison, run the following commands. The first saves a single frame. The next two measure four 65-step sweeps. The [comparison guide](../docs/valley/continuity/README.md) explains the control renders.
 

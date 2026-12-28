@@ -1,5 +1,6 @@
 #include "ValleyWalk.h"
 #include "RiverValley.h"
+#include "GrassCloudSky.h"
 #include "MountainModel.h"
 #include "Camera/CameraComponent.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
@@ -9,7 +10,8 @@
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/SkyLight.h"
 #include "Components/LightComponent.h"
-#include "Components/VolumetricCloudComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "EngineUtils.h"
@@ -35,6 +37,9 @@ void ARiverValleyGameMode::InitGame(const FString& Map,const FString& Options,FS
     {
         FParse::Value(FCommandLine::Get(),TEXT("ValleySeed="),It->Seed);
         It->bCacheMountainShape=true; // The demo lets the player adjust relief live.
+        int32 Camera=0;
+        if(FParse::Value(FCommandLine::Get(),TEXT("ValleyView="),Camera) && Camera>=13)
+            It->MountainViewHeightMetres=1800;
         int32 Topology=0;
         if(FParse::Value(FCommandLine::Get(),TEXT("ValleyRange="),Topology))
             It->MountainDetail=EMountainDetail(FMath::Clamp(Topology,0,2));
@@ -66,21 +71,30 @@ void AValleyWalker::BeginPlay()
     Field->EnsureBuilt();
     if(!Field->GetBasin()) return;
     FParse::Value(FCommandLine::Get(),TEXT("ValleyLight="),LightMode);
-    LightMode=FMath::Clamp(LightMode,0,4);
-    LightValley();
+    LightMode=FMath::Clamp(LightMode,0,8);
+    int32 Key;
+    if(FParse::Value(FCommandLine::Get(),TEXT("ValleyCloudSeed="),Key)) WeatherSeed=Key;
+    FParse::Value(FCommandLine::Get(),TEXT("ValleyCloud="),CloudMode);
+    FParse::Value(FCommandLine::Get(),TEXT("ValleyCloudQuality="),CloudQuality);
+    FParse::Value(FCommandLine::Get(),TEXT("ValleyCloudRate="),CloudRate);
+    CloudMode=FMath::Clamp(CloudMode,-1,9);
+    CloudQuality=FMath::Clamp(CloudQuality,0,2);
+    CloudRate=FMath::Clamp(CloudRate,-40.f,40.f);
     bShadow=Field->bCastGrassShadows;
     bWind=Field->Strength>0;
+    LightValley();
     Field->AddTickPrerequisiteActor(this);
     Field->TrackActor(this);
     FParse::Value(FCommandLine::Get(),TEXT("ValleyView="),View);
-    Place(FMath::Clamp(View,0,12));
+    Place(FMath::Clamp(View,0,14));
     int32 Species=-1, Age=-1;
     if(FParse::Value(FCommandLine::Get(),TEXT("ValleySpecies="),Species))
     {
         FParse::Value(FCommandLine::Get(),TEXT("ValleyStage="),Age);
         if(!Survey(Species,Age)) UE_LOG(LogTemp,Error,TEXT("Requested plant is absent or dormant."));
     }
-    Toast=TEXT("WASD   Walk     O   Peaks     I   Mountain tour     C   Controls");
+    Toast=View>=13?TEXT("Z   Weather     Space   Altitude     Enter   Sky tour     C   Controls"):
+        TEXT("WASD   Walk     O   Peaks     Space   Sky     C   Controls");
 #if !UE_BUILD_SHIPPING
     StartCapture();
 #endif
@@ -95,7 +109,9 @@ void AValleyWalker::LightValley()
     // Mode zero follows the region and an independent, replayable seed channel.
     const float V=GrassModel::random01(R.seed,511);
     LitSeed=Field->Seed;
-    AppliedLight=LightMode?LightMode:R.region==Valley::Fen?4:R.region==Valley::Recovery?2:
+    const int Kind=CurrentWeather();
+    const bool Storm=Kind==4 || Kind==6;
+    AppliedLight=LightMode?LightMode:Storm?7:R.region==Valley::Fen?4:R.region==Valley::Recovery?2:
         R.region==Valley::Downs?(V<.38f?3:1):R.region==Valley::Boreal?(V<.8f?4:2):
         R.region==Valley::Alpine?2:R.region==Valley::Hardwood?(V<.78f?3:1):
         R.region==Valley::Gorge?(V<.34f?4:1):1;
@@ -108,7 +124,11 @@ void AValleyWalker::LightValley()
         {-29,-13,5.52f,1.46f,.015f,.24f,3650,{1,.87f,.68f,1},{1,1,1,1},{.43f,.56f,.69f,1}},
         {-17,9,4.95f,1.65f,.023f,.42f,2150,{1,.77f,.56f,1},{.86f,.94f,1,1},{.69f,.72f,.78f,1}},
         {-13,-17,5.46f,1.51f,.027f,.35f,1750,{1,.56f,.29f,1},{.95f,.84f,.91f,1},{.82f,.55f,.38f,1}},
-        {-34,24,2.13f,2.08f,.062f,.63f,350,{.87f,.91f,1,1},{.89f,.97f,1,1},{.48f,.62f,.68f,1}}
+        {-34,24,2.13f,2.08f,.062f,.63f,350,{.87f,.91f,1,1},{.89f,.97f,1,1},{.48f,.62f,.68f,1}},
+        {-18,-64,4.72f,1.5f,.017f,.4f,2900,{1,.95f,.85f,1},{.8f,.86f,1,1},{.32f,.42f,.63f,1}},
+        {-7,-42,4.8f,1.62f,.031f,.43f,1950,{1,.37f,.17f,1},{.85f,.67f,.93f,1},{.86f,.39f,.33f,1}},
+        {-14,-28,2.61f,1.71f,.029f,.32f,1950,{1,.84f,.69f,1},{.71f,.79f,.92f,1},{.33f,.41f,.49f,1}},
+        {-31,-49,.56f,1.36f,.022f,.45f,2000,{.45f,.62f,1,1},{.36f,.52f,.85f,1},{.12f,.21f,.42f,1}}
     };
     const auto& L=Options[AppliedLight-1];
     for(TActorIterator<ADirectionalLight> It(GetWorld());It;++It)
@@ -116,16 +136,30 @@ void AValleyWalker::LightValley()
         It->SetActorRotation(FRotator(L.Pitch,L.Yaw,0));
         It->GetLightComponent()->SetIntensity(L.Lux);
         It->GetLightComponent()->SetLightColor(L.Sun);
+        if(auto* Sun=Cast<UDirectionalLightComponent>(It->GetLightComponent()))
+        {
+            Sun->bCastCloudShadows=CloudQuality>0 && Kind<8;
+            Sun->CloudShadowMapResolutionScale=CloudQuality==2?.7f:.375f;
+            Sun->CloudShadowRaySampleCountScale=CloudQuality==2?2.f:1.f;
+            Sun->CloudShadowExtent=18;
+            Sun->CloudShadowStrength=Storm?.74f:.46f;
+            Sun->CloudShadowOnSurfaceStrength=.9f;
+            Sun->CloudShadowOnAtmosphereStrength=.48f;
+            Sun->MarkRenderStateDirty();
+        }
     }
+    // Keep a cool zenith as the direct beam reddens at low solar elevation.
+    const FLinearColor Zenith[]={
+        {.83f,1,1.37f},{.93f,1,1.57f},{.95f,1.28f,3.68f},{.91f,.99f,1.13f},
+        {.51f,.65f,.92f},{1,1.43f,6.32f},{.63f,.79f,1.04f},{.77f,1,1.31f}};
+    for(TActorIterator<ASkyAtmosphere> It(GetWorld());It;++It)
+        It->GetComponent()->SetSkyLuminanceFactor(Zenith[AppliedLight-1]);
     for(TActorIterator<ASkyLight> It(GetWorld());It;++It)
     {
         It->GetLightComponent()->SetIntensity(L.Fill);
         It->GetLightComponent()->SetLightColor(L.Sky);
     }
-    // Long lenses expose the cloud sampling pattern along bright crests.
-    for(TActorIterator<AVolumetricCloud> It(GetWorld());It;++It)
-        if(auto* Cloud=It->FindComponentByClass<UVolumetricCloudComponent>())
-            Cloud->SetViewSampleCountScale(.5f);
+    Weather();
     for(TActorIterator<AExponentialHeightFog> It(GetWorld());It;++It)
     {
         It->GetComponent()->SetFogDensity(L.Mist);
@@ -137,7 +171,8 @@ void AValleyWalker::LightValley()
 
 FString AValleyWalker::LightName() const
 {
-    const TCHAR* Names[]={TEXT(""),TEXT("Daylight"),TEXT("Early morning"),TEXT("Golden hour"),TEXT("River mist")};
+    const TCHAR* Names[]={TEXT(""),TEXT("Daylight"),TEXT("Early morning"),TEXT("Golden hour"),TEXT("River mist"),
+                         TEXT("Silver lining"),TEXT("Afterglow"),TEXT("Storm light"),TEXT("Moonlight")};
     return FString(Names[AppliedLight])+(LightMode?TEXT(""):TEXT("  /  Seeded"));
 }
 
@@ -221,6 +256,33 @@ void AValleyWalker::Place(int32 Number,float Motion)
         Elevation+=.62f;
         Lens=74;
     }
+    else if(Number==13 || Number==14)
+    {
+        if(Field->MountainViewHeightMetres<1800)
+        {
+            Field->MountainViewHeightMetres=1800;
+            Field->RebuildMountains();
+        }
+        XY=FVector2D(-44+78*Motion,-115+21*Motion);
+        const auto At=W.site(XY.X,XY.Y);
+        Elevation=163.f+19.f*Motion-FMath::Max(At.land,At.water);
+        const int32 K=Sky.IsValid()?int32(Sky->Family):0;
+        const float Angles[]={24,22,29,23,29,27,23,23};
+        const float Lenses[]={69,71,72,68,78,83,85,84};
+        Heading=(Sky.IsValid()?float(Sky->GetActorRotation().Yaw):92.f)+4.f+7.f*Motion;
+        Tilt=Angles[K]+2.5f*Motion;
+        Lens=Lenses[K];
+        if((Number==14) != (K==7))
+        {
+            // The inversion settles below the peaks. Keep the distant rim
+            // behind the nearer crest even when looking across the cloud tops.
+            const float Height=K==7?1510.f:970.f;
+            Elevation=Height+110.f*Motion-FMath::Max(At.land,At.water);
+            Heading+=6.f;
+            Tilt=(K==7?5.f:Angles[K]-8.f)+2.5f*Motion;
+            Lens=K==7?66.f:83.f;
+        }
+    }
     else if(Number==11 || Number==12)
     {
         // Fixed focal lengths and a lateral pass reveal parallax between ranges.
@@ -265,6 +327,14 @@ void AValleyWalker::Place(int32 Number,float Motion)
 
 void AValleyWalker::TourView(int32 Cut,float Motion,EValleyRoute Trip)
 {
+    if(Trip==EValleyRoute::Weather) { WeatherView(Cut,Motion); return; }
+    if(PreviewCloudSeed.IsSet())
+    {
+        PreviewCloudSeed.Reset();
+        CloudMode=-1;
+        LightMode=0;
+        LightValley();
+    }
     struct FScene { int Camera; EValleySeason Weather; };
     const FScene Plan[]={{1,EValleySeason::Summer},{2,EValleySeason::Summer},{0,EValleySeason::Summer},
         {3,EValleySeason::Summer},{1,EValleySeason::Autumn},{3,EValleySeason::Winter},{1,EValleySeason::Spring}};
@@ -301,7 +371,7 @@ void AValleyWalker::TourView(int32 Cut,float Motion,EValleyRoute Trip)
             LightValley();
         }
     }
-    if(Field->Season!=Season) Field->SetSeason(Season);
+    if(Field->Season!=Season) { Field->SetSeason(Season); LightValley(); }
     Place(Camera,Motion);
     if(Camera==1 || Camera==10)
     {
@@ -545,6 +615,13 @@ void AValleyWalker::Notify(const FString& Text)
 
 void AValleyWalker::Choose(int32 Key)
 {
+    if(PreviewCloudSeed.IsSet())
+    {
+        PreviewCloudSeed.Reset();
+        CloudMode=-1;
+        LightMode=0;
+        if(Key==Field->Seed) LightValley();
+    }
     if (Key!=Field->Seed) { Field->Generate(Key); LightValley(); }
     bGuide=false;
     Place(View>=10?View:1);
@@ -564,13 +641,14 @@ void AValleyWalker::ReadInput(APlayerController& PC,float Dt)
                          EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine};
     if(!bTyping && Tap(EKeys::K))
     {
-        LightMode=(LightMode+1)%5;
+        LightMode=(LightMode+1)%9;
         LightValley();
         Notify(LightName());
     }
-    if(!bTyping && (Tap(EKeys::L) || Tap(EKeys::U) || Tap(EKeys::I)))
+    if(!bTyping && (Tap(EKeys::L) || Tap(EKeys::U) || Tap(EKeys::I) || Tap(EKeys::Enter)))
     {
-        const auto Trip=Tap(EKeys::I)?EValleyRoute::Peaks:Tap(EKeys::U)?EValleyRoute::Habitats:EValleyRoute::River;
+        const auto Trip=Tap(EKeys::Enter)?EValleyRoute::Weather:Tap(EKeys::I)?EValleyRoute::Peaks:
+            Tap(EKeys::U)?EValleyRoute::Habitats:EValleyRoute::River;
         TourTime=TourTime<0 || Route!=Trip?0.f:-1.f;
         Route=Trip;
         bGuide=bControls=false;
@@ -579,7 +657,8 @@ void AValleyWalker::ReadInput(APlayerController& PC,float Dt)
     }
     if(TourTime>=0)
     {
-        if(Tap(EKeys::Hyphen) || Tap(EKeys::Equals) || Tap(EKeys::K) || Tap(EKeys::Y) || Tap(EKeys::G) || Tap(EKeys::C) || Tap(EKeys::N) || Tap(EKeys::P) || Tap(EKeys::T) ||
+        if(Tap(EKeys::B) || Tap(EKeys::Comma) || Tap(EKeys::Period) ||
+           Tap(EKeys::Z) || Tap(EKeys::SpaceBar) || Tap(EKeys::Hyphen) || Tap(EKeys::Equals) || Tap(EKeys::K) || Tap(EKeys::Y) || Tap(EKeys::G) || Tap(EKeys::C) || Tap(EKeys::N) || Tap(EKeys::P) || Tap(EKeys::T) ||
            Tap(EKeys::W) || Tap(EKeys::A) || Tap(EKeys::S) || Tap(EKeys::D) || Tap(EKeys::R) || Tap(EKeys::F) ||
            Tap(EKeys::O) || Tap(EKeys::H) || Tap(EKeys::M) || Tap(EKeys::LeftBracket) || Tap(EKeys::RightBracket) || Tap(EKeys::J))
             TourTime=-1;
@@ -587,7 +666,8 @@ void AValleyWalker::ReadInput(APlayerController& PC,float Dt)
         if(TourTime>=0)
         {
             const float Step=TourTime/3.6f;
-            const int Cuts=Route==EValleyRoute::Peaks?SummitLength:Route==EValleyRoute::Habitats?JourneyLength:TourLength;
+            const int Cuts=Route==EValleyRoute::Weather?WeatherLength:Route==EValleyRoute::Peaks?SummitLength:
+                Route==EValleyRoute::Habitats?JourneyLength:TourLength;
             TourView(int32(Step)%Cuts,Step-FMath::FloorToFloat(Step),Route);
             TourTime=FMath::Fmod(TourTime+Dt,3.6f*Cuts);
             return;
@@ -622,7 +702,7 @@ void AValleyWalker::ReadInput(APlayerController& PC,float Dt)
             {
                 Field->MountainHeightScale=Relief;
                 Field->RebuildMountains();
-                if(View>=10 && !bMap)
+                if(View>=10 && View<=12 && !bMap)
                 {
                     // Keep the player's position and manual aim offsets.
                     const float Slope=.39f*Valley::Mountain::Profiles[Field->GetBasin()->river.region].lift;
@@ -650,8 +730,32 @@ void AValleyWalker::ReadInput(APlayerController& PC,float Dt)
     if(Tap(EKeys::T))
     {
         Field->SetSeason(EValleySeason((int32(Field->Season)+1)%4));
+        LightValley();
+        if(View>=13 && !bMap) Place(View);
         if(Focus>=0 && !VisibleSpecies(Field->GetBasin()->plants[Focus].family)) Browse(1);
         Notify(TEXT("T   Change season"));
+    }
+    const int ShapeStep=int(Tap(EKeys::Period))-int(Tap(EKeys::Comma));
+    if(ShapeStep || Tap(EKeys::Z) || Tap(EKeys::SpaceBar))
+    {
+        if(ShapeStep)
+        {
+            // Pin the family so stepping the shape never rolls a new climate.
+            CloudMode=CloudKind<8?CloudKind:0;
+            PreviewCloudSeed=int32(uint32(CloudSeed())+uint32(ShapeStep));
+            LightValley();
+        }
+        else if(Tap(EKeys::Z))
+        {
+            CloudMode=PC.IsInputKeyDown(EKeys::LeftShift) || PC.IsInputKeyDown(EKeys::RightShift)?-1:(CloudKind+1)%9;
+            if(CloudMode==-1) { PreviewCloudSeed.Reset(); LightMode=0; }
+            LightValley();
+        }
+        bGuide=bControls=false;
+        if(Tap(EKeys::SpaceBar)) Place(View==13?14:13);
+        else if(View>=13) Place(View);
+        const FString Shape=CloudKind<8?FString::Printf(TEXT("    /    Cloud seed %d"),CloudSeed()):FString();
+        Notify(WeatherName()+Shape+TEXT("       Z   Weather       Shift Z   Auto       K   Light"));
     }
     if(Tap(EKeys::O))
     {
@@ -675,7 +779,8 @@ void AValleyWalker::ReadInput(APlayerController& PC,float Dt)
     {
         bWind=!bWind;
         Field->SetWind(Field->WindDirection,bWind?1:0,1);
-        Notify(bWind?TEXT("Breeze on"):TEXT("Breeze off"));
+        if(Sky.IsValid()) Sky->SetWindRate(bWind?CloudRate:0.f);
+        Notify(bWind?TEXT("Wind on"):TEXT("Wind paused"));
     }
     if(Tap(EKeys::V))
     {
@@ -703,7 +808,8 @@ void AValleyWalker::ReadInput(APlayerController& PC,float Dt)
         Tilt=FMath::Clamp(Tilt+Y*.14f+Axis(EKeys::Up,EKeys::Down)*62*Dt,-89.f,78.f);
     }
     const bool Fast=PC.IsInputKeyDown(EKeys::LeftShift);
-    Elevation=FMath::Clamp(Elevation+Axis(EKeys::E,EKeys::Q)*Dt*(Fast?13.f:1.6f+Elevation*.43f),.34f,210.f);
+    const float Climb=View>=13?FMath::Max(12.f,Elevation*.34f)*(Fast?2.6f:1.f):Fast?13.f:1.6f+Elevation*.43f;
+    Elevation=FMath::Clamp(Elevation+Axis(EKeys::E,EKeys::Q)*Dt*Climb,.34f,View>=13?1750.f:210.f);
     const float Speed=(bMap?24.f:FMath::Clamp(Elevation*1.23f,2.51f,31.f))*(Fast?3.2f:1.f);
     float S,C;
     FMath::SinCos(&S,&C,FMath::DegreesToRadians(bMap?90.f:Heading));

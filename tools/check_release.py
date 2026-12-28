@@ -30,14 +30,18 @@ def check_files():
             assert archive.testzip() is None
             assert all('..' not in Path(p).parts and not Path(p).is_absolute() for p in archive.namelist())
         metadata = json.loads(plugin.read('GrassEngine/GrassEngine.uplugin'))
-        assert metadata['CanContainContent'] and len(metadata['Modules'])==2
+        phases = {module['Name']: module['LoadingPhase'] for module in metadata['Modules']}
+        assert metadata['CanContainContent'] and set(phases)=={'GrassEngine','GrassEngineEditor','GrassCloudShaders'}
+        assert phases['GrassCloudShaders']=='PostConfigInit'
         assert metadata['VersionName']==manifest['version']
         assert (PLUGIN.parent/'INSTALL.md').read_bytes()==plugin.read('GrassEngine/INSTALL.md')
         assert 'GrassEngine/Content/Meadow/MF_GrassCover.uasset' in plugin.namelist()
+        assert 'GrassEngine/Shaders/Private/CloudField.usf' in plugin.namelist()
+        assert plugin.read('GrassEngine/CloudLab-LICENSE.txt')==(PLUGIN.parent/'Materials/CloudLab/LICENSE.txt').read_bytes()
         assert 'Meadow/Content/RiverValley.umap' in demo.namelist()
         assert len([p for p in plugin.namelist() if '/Content/Valley/SM_Specimen_' in p])==57
         for asset in ('M_River','M_Crown','M_Bark','M_Floodplain','M_Herb','M_Sedge','T_Shoots','T_Minerals','T_GrassBed',
-                      'M_Mountain','M_Timberline','T_Crag','T_Pines'):
+                      'M_Mountain','M_Timberline','T_Crag','T_Pines','M_CloudLab','T_CloudCells'):
             assert f'GrassEngine/Content/Valley/{asset}.uasset' in plugin.namelist()
         for src,rel in files(PLUGIN.parent/'Materials'):
             assert src.read_bytes()==plugin.read('GrassEngine/Extras/Materials/'+str(rel)),rel
@@ -62,7 +66,7 @@ def run_in_editor():
         assert os.access(project/'Open Meadow.command',os.X_OK)
         standalone = project/'Plugins/GrassEngine'
         assert not standalone.is_symlink()
-        for lib in ('GrassEngine','GrassEngineEditor'):
+        for lib in ('GrassEngine','GrassEngineEditor','GrassCloudShaders'):
             filename = standalone/f'Binaries/Mac/libUnrealEditor-{lib}.dylib'
             arch = subprocess.check_output(['lipo','-archs',filename],text=True)
             assert {'arm64','x86_64'}<=set(arch.split()),arch

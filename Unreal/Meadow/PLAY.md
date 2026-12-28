@@ -1,4 +1,4 @@
-# River Valley 0.4.0
+# River Valley 0.5.0
 
 Double-click **Open Meadow.command** on a Mac with Unreal Engine 5.8 installed, or open **Meadow.uproject** and press **Play**. The first launch may pause while materials compile. The standalone **Meadow.app** also opens on this riverbank.
 
@@ -19,6 +19,10 @@ To see the grass blend into the snowy riverbank, start at seed **1337**, press *
 | 1 / 2 / 3 | Visit the riverbank, confluence or ridge |
 | 4 / 5 / 6 / 7 / 8 | Find an oak, willow, fir, hazel or standing dead tree |
 | O / I | Cycle mountain views or start and stop the mountain tour |
+| Enter | Start or stop the sky tour. Each shot follows 54 seconds of wind in 3.6 seconds |
+| Space | Frame the clouds and switch between two altitudes. The first view of a sea of clouds is above it |
+| Z / Shift Z | Step through eight cloud types and clear sky / restore weather and light for the seed and season |
+| , / . | Previous or next cloud seed for the current family. The landscape stays in place |
 | - / = | Lower or raise the distant range in steps of 0.05. The trees and river stay in place |
 | 9 / 0 | Look down on the watershed or visit the lower reach |
 | H | Toggle the overhead view |
@@ -27,11 +31,11 @@ To see the grass blend into the snowy riverbank, start at seed **1337**, press *
 | [ / ] | Browse plants that are present and visible in the current season |
 | J | Visit a different growth state of the selected tree family. Starts with oak when no tree is selected |
 | T | Cycle spring, summer, autumn and winter without moving any roots |
-| K | Cycle daylight, early morning, golden hour, mist and the seed’s own lighting |
+| K | Cycle daylight, morning, golden hour, mist, silver lining, afterglow, storm light, moonlight and the seed’s own lighting |
 | Y | Generate the next habitat and show its seed |
 | N / P | Next or previous signed seed |
 | G | Type a seed using the number row and optional leading minus. Enter generates the valley. G cancels |
-| B / X / V | Toggle wind, grass contact or grass shadows |
+| B / X / V | Pause or resume wind in grass and clouds, toggle grass contact or toggle grass shadows |
 
 ## Revisit a place
 

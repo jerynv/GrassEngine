@@ -15,7 +15,7 @@ void AValleyHUD::DrawHUD()
     UFont* Font=UEngine::GetMediumFont();
     if(!Font) return;
     const float Width=Canvas->ClipX,Height=Canvas->ClipY;
-    const float S=FMath::Min3(FMath::Clamp(Height/900.f,.89f,2.3f),Width/640.f,Height/717.f);
+    const float S=FMath::Min3(FMath::Clamp(Height/900.f,.89f,2.3f),Width/640.f,Height/742.f);
     if(S<=0) return;
     const float Alpha=P->bControls || P->bTyping || P->bGuide?1.f:FMath::Min(P->Timer*2.3f,1.f);
     const FLinearColor Back(.007f,.017f,.015f,.87f*Alpha);
@@ -30,7 +30,7 @@ void AValleyHUD::DrawHUD()
     GetTextSize(TEXT("Mg"),TW,TH,Font,1);
     const float Base=17.f*S/FMath::Max(1.f,TH);
     const bool Reading=P->bGuide && !P->bControls && !P->bTyping;
-    const float H=P->bControls?682.f:Reading?117.f:83.f;
+    const float H=P->bControls?707.f:Reading?117.f:83.f;
     const float Left=28*S,Top=Height-(H+28)*S;
     auto Text=[&](const FString& Value,float X,float Y,FLinearColor Color,float Scale=1.f)
     {
@@ -63,7 +63,7 @@ void AValleyHUD::DrawHUD()
     DrawRect(Line,Left+20*S,Top+83*S,383*S,S);
     auto Row=[&](int I,const TCHAR* Button,const TCHAR* Action,int State=-1)
     {
-        const float Y=96+I*29;
+        const float Y=95+I*25;
         Text(Button,20,Y,Key);
         Text(Action,135,Y,Paper);
         if(State>=0) Text(State?TEXT("On"):TEXT("Off"),368,Y,State?Key:Dim);
@@ -78,7 +78,7 @@ void AValleyHUD::DrawHUD()
     Row(7,TEXT("G"),TEXT("Enter a seed"));
     Row(8,TEXT("F / [ ]"),TEXT("Field guide / Browse"),P->bGuide);
     Row(9,TEXT("X"),TEXT("Footsteps"),P->bFoot);
-    Row(10,TEXT("B"),TEXT("Breeze"),P->bWind);
+    Row(10,TEXT("B"),TEXT("Wind"),P->bWind);
     Row(11,TEXT("V"),TEXT("Grass shadows"),P->bShadow);
     Row(12,TEXT("R / M"),TEXT("Reset view / Open meadow"));
     Row(13,TEXT("J"),TEXT("Visit another growth state"));
@@ -86,6 +86,10 @@ void AValleyHUD::DrawHUD()
     Row(15,TEXT("K"),*P->LightName());
     Row(16,TEXT("Y / I"),TEXT("Habitat / Mountain tour"));
     Row(17,TEXT("- / ="),TEXT("Lower / Raise mountains"));
-    DrawRect(Line,Left+20*S,Top+629*S,383*S,S);
-    Text(FString::Printf(TEXT("%d trees     %d shrubs     %d herbs"),F.Trees,F.Shrubs,F.Herbs),20,645,Dim,.89f);
+    Row(18,TEXT("Space / Z"),TEXT("Sky view / Change clouds"));
+    Row(19,TEXT("Comma / Dot"),*FString::Printf(TEXT("Cloud seed    %d"),P->CloudSeed()));
+    Row(20,TEXT("Shift Z"),TEXT("Follow seasonal weather"));
+    Row(21,TEXT("Enter"),TEXT("Start or stop the sky tour"));
+    DrawRect(Line,Left+20*S,Top+654*S,383*S,S);
+    Text(FString::Printf(TEXT("%d trees     %d shrubs     %d herbs"),F.Trees,F.Shrubs,F.Herbs),20,670,Dim,.89f);
 }

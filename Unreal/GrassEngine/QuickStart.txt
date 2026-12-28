@@ -10,6 +10,12 @@ Mountain Detail defaults to Valley. Choose Full for views outside the
 river basin or Off for the original hills. Collision and surface queries
 cover the inner 2.26 km on either side of the origin. The peaks are scenery.
 
+For clouds, keep Sky Atmosphere and a directional light. Replace the level's
+Volumetric Cloud with Grass Cloud Sky. Turn the actor to aim the main bank.
+Try Cumulus at seed 18, then change Family or Seed and click Update Clouds.
+The shape and lighting model come from Cloud Lab by Lovis Odin.
+See CloudLab-LICENSE.txt for the MIT license.
+
 For a 40 m square, keep Extent at 2000 on both axes and Clump Count at
 12000. The default plane is ready when placed. Click Rebuild after editing
 scatter, appearance, terrain or distance settings. Save the populated level.
@@ -28,10 +34,11 @@ Keep Detail Distance Scale at 0.64 as a starting point. Enabling grass
 shadows costs GPU time. Try a short shadow range before reducing detail.
 The two components do not collide with players or affect navigation.
 
-The optional Meadow example project has its own map and walking controls.
-On the river, press O to cycle mountain views or I to fly over the
-valley. Use - and = to change peak height. C shows the controls. H switches to an overhead view. B toggles
-wind, X toggles contact and V toggles grass shadows.
+The Meadow project has its own map and walking controls. On the river,
+press Enter for a sky tour, Space to look up, Z to change weather or
+Shift Z for seasonal weather. Comma and period change the cloud seed.
+B pauses the wind. O cycles mountain views. I flies over the valley.
+Use - and = to change peak height. C shows the controls.
 
 The Extras/Materials folder in the Mac release contains the shader source
 used in the baked materials. To change an expression, edit its corresponding

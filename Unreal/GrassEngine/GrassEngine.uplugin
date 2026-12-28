@@ -1,13 +1,14 @@
 {
   "FileVersion": 3,
-  "Version": 5,
-  "VersionName": "0.4.0",
+  "Version": 6,
+  "VersionName": "0.5.0",
   "FriendlyName": "Grass Engine",
-  "Description": "Seeded river valleys, alpine ranges, seasonal woodlands, shrubs and responsive wind-swept grass.",
+  "Description": "Seeded valleys, alpine ranges, volumetric clouds, seasonal woodlands and wind-swept grass.",
   "Category": "Rendering",
   "CanContainContent": true,
   "Plugins": [{ "Name": "ProceduralMeshComponent", "Enabled": true }],
   "Modules": [
+    { "Name": "GrassCloudShaders", "Type": "Runtime", "LoadingPhase": "PostConfigInit" },
     { "Name": "GrassEngine", "Type": "Runtime", "LoadingPhase": "Default" },
     { "Name": "GrassEngineEditor", "Type": "Editor", "LoadingPhase": "Default" }
   ]

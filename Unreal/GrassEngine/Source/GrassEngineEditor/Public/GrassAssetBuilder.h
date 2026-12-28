@@ -8,6 +8,7 @@ class UHierarchicalInstancedStaticMeshComponent;
 class UMaterialInterface;
 class UStaticMesh;
 class UTexture2D;
+class UVolumeTexture;
 
 /** Tools for regenerating the plugin's source assets. No editor dependency in a game. */
 UCLASS()
@@ -35,6 +36,9 @@ public:
 
     UFUNCTION(BlueprintCallable, Category="Grass|Authoring")
     static UTexture2D* BakePineTile();
+
+    UFUNCTION(BlueprintCallable, Category="Grass|Authoring")
+    static UVolumeTexture* BakeCloudCells(const FString& Filename);
 
     UFUNCTION(BlueprintCallable, Category="Grass|Authoring")
     static UStaticMesh* BakeSpecimen(int32 Slot, UMaterialInterface* Bark, UMaterialInterface* Leaves, UMaterialInterface* Granite, UMaterialInterface* Herb);

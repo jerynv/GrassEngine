@@ -1,10 +1,12 @@
 #include "ValleyWalk.h"
 
 #if !UE_BUILD_SHIPPING
+#include "GrassCloudSky.h"
 #include "RiverValley.h"
 #include "ValleyModel.h"
 #include "Camera/CameraComponent.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Components/VolumetricCloudComponent.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -27,9 +29,10 @@
 class FValleyCapture
 {
 public:
-    enum EMode { Stills, Film, Walk, Bench, Look, Atlas, Journey, Stress, Ranges, Summits };
+    enum EMode { Stills, Film, Walk, Bench, Look, Atlas, Journey, Stress, Ranges, Summits, Skies, Skybench, Weather };
     EMode Mode;
     int Frame=0,Stage=0,Seed=0,Count=0;
+    int32 WeatherChoice=-1;
     float Land=0,Summit=0;
     double Last=0;
     FVector2D Start;
@@ -42,6 +45,7 @@ public:
         const auto* Nanite=IConsoleManager::Get().FindConsoleVariable(TEXT("r.Nanite"));
         UE_LOG(LogTemp,Display,TEXT("Valley renderer setting r.Nanite=%d"),Nanite?Nanite->GetInt():-1);
         Seed=P.Field->Seed;
+        WeatherChoice=P.CloudMode;
         Count=P.Field->GetPatchCount();
         Start=P.XY;
         Land=P.Field->GetBasin()->site(34.4f,-18.8f).land;
@@ -84,6 +88,7 @@ public:
                 P.LightValley();
             }
             P.Field->SetSeason(EValleySeason(V.Season));
+            P.LightValley();
             P.Place(V.Number);
         }
         if(++Frame==(Stage==0?125:41))
@@ -93,6 +98,26 @@ public:
             UE_LOG(LogTemp,Display,TEXT("Valley image %s (%s) pitch %.2f yaw %.2f"),*Name,*Location.ToString(),P.Tilt,P.Heading);
             Shot(Name);
             Frame=0; ++Stage;
+        }
+    }
+
+    void CloudDecks(AValleyWalker& P)
+    {
+        if(FScreenshotRequest::IsScreenshotRequested()) return;
+        if(Stage==8) { End(); return; }
+        if(!Frame)
+        {
+            P.CloudMode=Stage;
+            P.LightValley();
+            P.Place(P.View);
+            if(!P.Sky.IsValid() || !P.Sky->Clouds->GetMaterial() || int(P.Sky->Family)!=Stage)
+            { End(false); return; }
+        }
+        if(++Frame==(Stage?64:125))
+        {
+            Shot(FString::Printf(TEXT("sky-%d"),Stage));
+            Frame=0;
+            ++Stage;
         }
     }
 
@@ -122,16 +147,17 @@ public:
     void Movie(AValleyWalker& P)
     {
         if(FScreenshotRequest::IsScreenshotRequested()) return;
-        const int Cuts=Mode==Summits?AValleyWalker::SummitLength:
+        const int Cuts=Mode==Weather?AValleyWalker::WeatherLength:Mode==Summits?AValleyWalker::SummitLength:
                        Mode==Journey?AValleyWalker::JourneyLength:AValleyWalker::TourLength;
         if(Stage==Cuts) { End(); return; }
         const int Settle=Stage?39:103;
         constexpr int Frames=108;
         const float T=FMath::Max(Frame-Settle,0)/float(Frames-1);
-        P.TourView(Stage,T,Mode==Summits?EValleyRoute::Peaks:
+        P.TourView(Stage,T,Mode==Weather?EValleyRoute::Weather:Mode==Summits?EValleyRoute::Peaks:
                    Mode==Journey?EValleyRoute::Habitats:EValleyRoute::River);
-        if(Frame>=Settle) Shot(FString::Printf(TEXT("%s-%04d"),Mode==Summits?TEXT("summits"):Mode==Journey?TEXT("journey"):TEXT("film"),
-                                                Stage*Frames+Frame-Settle));
+        const TCHAR* Prefix=Mode==Weather?TEXT("weather"):Mode==Summits?TEXT("summits"):
+            Mode==Journey?TEXT("journey"):TEXT("film");
+        if(Frame>=Settle) Shot(FString::Printf(TEXT("%s-%04d"),Prefix,Stage*Frames+Frame-Settle));
         if(++Frame==Settle+Frames) { ++Stage; Frame=0; }
     }
 
@@ -196,6 +222,7 @@ public:
         Key(EKeys::K,565);
         Key(EKeys::K,572);
         Key(EKeys::K,579);
+        for(int Extra=0;Extra<4;++Extra) Key(EKeys::K,582+Extra*3);
         if(I==569 && P.AppliedLight!=3) { End(false); return; }
         for(int Zone=0;Zone<Valley::RegionCount;++Zone)
         {
@@ -235,7 +262,43 @@ public:
         if(I==Finish+141 && (F.HighestSummitMetres<=Summit || F.GetPatchCount()!=Count))
         { End(false); return; }
         Key(EKeys::Hyphen,Finish+145);
-        if(I==Finish+158) End(FMath::IsNearlyEqual(Summit,F.HighestSummitMetres,.01f) && F.GetPatchCount()==Count);
+        if(I==Finish+158 && (!FMath::IsNearlyEqual(Summit,F.HighestSummitMetres,.01f) || F.GetPatchCount()!=Count))
+        { End(false); return; }
+        Key(EKeys::SpaceBar,Finish+160);
+        if(I==Finish+171 && (!P.Sky.IsValid() || P.View!=13 || P.CloudMode!=-1 || P.CloudKind!=0 ||
+                            P.Sky->Seed!=18 || !P.Sky->Clouds->GetMaterial()))
+        { End(false); return; }
+        for(int K=1;K<=8;++K)
+        {
+            const int First=Finish+172+K*9;
+            Key(EKeys::Z,First);
+            if(I==First+6 && (P.CloudKind!=K || P.Sky->Clouds->IsVisible()!=(K<8) ||
+                (K<8 && int(P.Sky->Family)!=K) || F.Seed!=1337 || F.GetPatchCount()!=Count))
+            { End(false); return; }
+        }
+        Key(EKeys::LeftShift,Finish+256,6);
+        Key(EKeys::Z,Finish+258);
+        if(I==Finish+269 && (!P.Sky.IsValid() || !P.Sky->Clouds->IsVisible() || P.CloudKind!=0 || P.CloudMode!=-1))
+        { End(false); return; }
+        Key(EKeys::SpaceBar,Finish+273);
+        if(I==Finish+280 && (P.View!=14 || P.Elevation<=700)) { End(false); return; }
+        Key(EKeys::Enter,Finish+285);
+        if(I==Finish+296 && (P.TourTime<=0 || P.Route!=EValleyRoute::Weather || P.View!=13))
+        { End(false); return; }
+        Key(EKeys::Enter,Finish+302);
+        if(I==Finish+310 && (P.TourTime>=0 || !P.Sky.IsValid() || P.Sky->Seed!=18 || P.Sky->WindRate!=0.f))
+        { End(false); return; }
+        Key(EKeys::Period,Finish+312);
+        if(I==Finish+318 && (P.Sky->Seed!=19 || P.CloudKind!=0 || F.GetPatchCount()!=Count || F.Seed!=1337))
+        { End(false); return; }
+        Key(EKeys::Comma,Finish+320);
+        Key(EKeys::B,Finish+326);
+        if(I==Finish+330 && (P.Sky->Seed!=18 || P.Sky->WindRate!=P.CloudRate || !P.bWind))
+        { End(false); return; }
+        Key(EKeys::Period,Finish+333);
+        Key(EKeys::LeftShift,Finish+340,6);
+        Key(EKeys::Z,Finish+342);
+        if(I==Finish+352) End(P.CloudMode==-1 && !P.PreviewCloudSeed.IsSet() && P.Sky->Seed==18);
     }
 
     static void Treatment(AValleyWalker& P,int V)
@@ -296,7 +359,9 @@ public:
         constexpr int Warm=80, N=360;
         const int V=Rounds[Stage];
         const bool Mountains=Mode==Ranges;
+        const bool SkyCost=Mode==Skybench;
         const TCHAR* Names[]={TEXT("original"),TEXT("valley"),TEXT("full")};
+        const TCHAR* SkiesMeasured[]={TEXT("clear"),TEXT("original"),TEXT("clouds")};
         if(!Frame)
         {
             if(Mountains)
@@ -310,8 +375,17 @@ public:
                 { End(false); return; }
                 P.Place(P.View);
             }
+            else if(SkyCost)
+            {
+                P.CloudMode=V==0?8:V==1?9:WeatherChoice;
+                P.Weather();
+                P.Place(P.View);
+                if(!P.Sky.IsValid() || P.Sky->Clouds->IsVisible()!=(V==2)) { End(false); return; }
+            }
             else Treatment(P,V);
         }
+        // Capture each treatment at the same pose, well before measurement.
+        if(SkyCost && Stage<3 && Frame==Warm/2) Shot(SkiesMeasured[V]);
         const double Now=FPlatformTime::Seconds();
         if(Frame>=Warm)
         {
@@ -319,10 +393,10 @@ public:
             const auto ToMs=[](uint32 Cycles){return FPlatformTime::ToSeconds(Cycles)*1000.;};
             const FIntPoint Size=P.GetWorld()->GetGameViewport()->Viewport->GetSizeXY();
             Rows+=FString::Printf(TEXT("%d,%s,%d,%d,%d,%.5f,%.5f,%.5f,%.5f,%d,%d\n"),
-                Stage/3+1,Mountains?Names[V]:V==0?TEXT("terrain"):V==1?TEXT("valley"):TEXT("lean"),I,Size.X,Size.Y,
+                Stage/3+1,Mountains?Names[V]:SkyCost?SkiesMeasured[V]:V==0?TEXT("terrain"):V==1?TEXT("valley"):TEXT("lean"),I,Size.X,Size.Y,
                 (Now-Last)*1000,ToMs(GGameThreadTime),ToMs(GRenderThreadTime),ToMs(RHIGetGPUFrameCycles()),
                 GNumDrawCallsRHI[0],GNumPrimitivesDrawnRHI[0]);
-            P.Place(Mountains?P.View:1,float(I+1)/N);
+            P.Place((Mountains || SkyCost)?P.View:1,float(I+1)/N);
         }
         Last=Now;
         if(++Frame==Warm+N)
@@ -338,13 +412,23 @@ public:
 void AValleyWalker::StartCapture()
 {
     const TCHAR* Args=FCommandLine::Get();
-    const TCHAR* Flags[]={TEXT("ValleyStills"),TEXT("ValleyFilm"),TEXT("ValleyWalk"),TEXT("ValleyBench"),TEXT("ValleyLook"),TEXT("ValleyAtlas"),TEXT("ValleyJourney"),TEXT("ValleyStress"),TEXT("ValleyRanges"),TEXT("ValleySummits")};
+    const TCHAR* Flags[]={TEXT("ValleyStills"),TEXT("ValleyFilm"),TEXT("ValleyWalk"),TEXT("ValleyBench"),
+        TEXT("ValleyLook"),TEXT("ValleyAtlas"),TEXT("ValleyJourney"),TEXT("ValleyStress"),TEXT("ValleyRanges"),
+        TEXT("ValleySummits"),TEXT("ValleySkies"),TEXT("ValleySkybench"),TEXT("ValleyWeather")};
     for(int I=0;I<UE_ARRAY_COUNT(Flags);++I) if(FParse::Param(Args,Flags[I]))
     {
 #if WITH_EDITOR
         for(auto* Parent:{Field->Soil.Get(),Field->Water.Get(),Field->Branches.Get(),Field->Leaves.Get(),
                          Field->MountainRock.Get(),Field->Timberline.Get(),Field->Granite.Get(),Field->Material.Get(),Field->Wildflowers.Get()})
             if(Parent) Parent->EnsureIsComplete();
+        if(Sky.IsValid())
+        {
+            UMaterialInterface* CloudMat=Sky->Clouds->GetMaterial();
+            if(CloudMat) CloudMat->EnsureIsComplete();
+            UE_LOG(LogTemp,Display,TEXT("Valley sky material %s layer %.2f through %.2f km"),
+                   *GetNameSafe(CloudMat),Sky->Clouds->LayerBottomAltitude,
+                   Sky->Clouds->LayerBottomAltitude+Sky->Clouds->LayerHeight);
+        }
         if(GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
 #endif
         Capture=MakeShared<FValleyCapture>(FValleyCapture::EMode(I),*this);
@@ -358,12 +442,15 @@ void AValleyWalker::Record(APlayerController& PC,float Dt)
     {
         case FValleyCapture::Stills:
         case FValleyCapture::Look: Capture->Stages(*this); break;
+        case FValleyCapture::Weather:
         case FValleyCapture::Summits:
         case FValleyCapture::Journey:
         case FValleyCapture::Film: Capture->Movie(*this); break;
         case FValleyCapture::Atlas: Capture->Specimens(*this); break;
+        case FValleyCapture::Skies: Capture->CloudDecks(*this); break;
         case FValleyCapture::Walk: ReadInput(PC,Dt); Capture->Check(*this,PC); break;
         case FValleyCapture::Ranges:
+        case FValleyCapture::Skybench:
         case FValleyCapture::Bench: Capture->Time(*this); break;
         case FValleyCapture::Stress: ReadInput(PC,Dt); Capture->Switches(*this,PC); break;
     }

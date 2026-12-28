@@ -27,7 +27,7 @@ def main():
     else:
         flags.append('-O3')
     with tempfile.TemporaryDirectory(prefix='GrassFixtures-') as stage:
-        for target in ('model', 'transition', 'cover', 'herbs', 'botany', 'valley', 'mountains'):
+        for target in ('model', 'transition', 'cover', 'herbs', 'botany', 'valley', 'mountains', 'cloud_form'):
             path = Path(stage)/target
             subprocess.run([*flags, ROOT/'tests'/f'{target}.cpp', '-o', path], check=True)
             subprocess.run([path, str(args.seeds)] if target == 'mountains' else [path], check=True)

@@ -43,6 +43,19 @@ u.log('MEADOW_CHECK saved field, materials, mesh levels, collision and hills pas
 
 # An actor created in a fresh world gets the content distributed with the plugin.
 world = u.EditorLoadingAndSavingUtils.new_blank_map(False)
+cloud = u.load_asset('/GrassEngine/Valley/M_CloudLab')
+assert isinstance(cloud,u.Material) and cloud.get_editor_property('material_domain')==u.MaterialDomain.MD_VOLUME
+assert cloud.get_editor_property('used_with_volumetric_cloud')
+assert isinstance(u.load_asset('/GrassEngine/Valley/T_CloudCells'), u.VolumeTexture)
+sky = actors.spawn_actor_from_class(u.GrassCloudSky, u.Vector(0,0,0))
+assert isinstance(sky.get_editor_property('clouds'),u.VolumetricCloudComponent)
+sky.set_weather(-2147483648, u.GrassCloud.SUPERCELL)
+sky.set_wind_rate(0)
+sky.set_weather_time(45)
+assert sky.seed==-2147483648 and sky.family==u.GrassCloud.SUPERCELL
+assert sky.get_editor_property('wind_rate')==0
+assert actors.destroy_actor(sky)
+u.log('MEADOW_CHECK cloud material, cells and sky actor passed')
 field = actors.spawn_actor_from_class(u.GrassField, u.Vector(0,0,0))
 assert field.get_patch_count() == 12000
 assert field.get_editor_property('clump_mesh').get_name() == 'SM_Sward'
@@ -293,12 +306,19 @@ if '-ValleyRoundTrip' in u.SystemLibrary.get_command_line():
     assert not dest.exists()
     basin.generate(-72635)
     basin.set_season(u.ValleySeason.AUTUMN)
+    sky = actors.spawn_actor_from_class(u.GrassCloudSky, u.Vector(0,0,0))
+    sky.set_weather(-977,u.GrassCloud.LENTICULAR)
+    sky.set_wind_rate(.25)
+    sky.set_editor_property('density',.4)
     stored = record(basin)
     stored_range = ranges(basin)
     assert u.EditorLoadingAndSavingUtils.save_map(world,'/Game/Probe')
     u.log(f'VALLEY_CHECK saved test level bytes={dest.stat().st_size}')
     u.EditorLoadingAndSavingUtils.new_blank_map(False)
     world = u.EditorLoadingAndSavingUtils.load_map('/Game/Probe')
+    sky, = [a for a in actors.get_all_level_actors() if isinstance(a,u.GrassCloudSky)]
+    assert sky.seed==-977 and sky.family==u.GrassCloud.LENTICULAR
+    assert sky.get_editor_property('wind_rate')==.25 and isclose(sky.density,.4,abs_tol=1e-5)
     basin, = [a for a in actors.get_all_level_actors() if isinstance(a,u.RiverValley)]
     assert dest.stat().st_size<1024*1024, 'Level should contain only inputs and component metadata'
     assert basin.grass and basin.seed_heads and basin.channels and all(basin.terrain_tiles) and all(basin.groves)

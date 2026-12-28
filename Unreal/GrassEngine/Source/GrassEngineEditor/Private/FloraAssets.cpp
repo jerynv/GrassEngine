@@ -11,6 +11,8 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshSourceData.h"
 #include "Engine/Texture2D.h"
+#include "Engine/VolumeTexture.h"
+#include "Misc/FileHelper.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/PackageName.h"
 #include "StaticMeshAttributes.h"
@@ -150,6 +152,26 @@ UTexture2D* UGrassAssetBuilder::BakeCragTile()
 UTexture2D* UGrassAssetBuilder::BakePineTile()
 {
     return BakeMasks(TEXT("T_Pines"),PineTile::Size,PineTile::bake);
+}
+
+UVolumeTexture* UGrassAssetBuilder::BakeCloudCells(const FString& Filename)
+{
+    constexpr int Side=96;
+    TArray<uint8> Pixels;
+    if (!FFileHelper::LoadFileToArray(Pixels,*Filename) || Pixels.Num()!=4*Side*Side*Side)
+        return nullptr;
+    for(int I=0;I<Pixels.Num();I+=4) Swap(Pixels[I],Pixels[I+2]); // RGBA to BGRA
+    auto* Tex=SpecimenAssets::Asset<UVolumeTexture>(TEXT("T_CloudCells"));
+    Tex->PreEditChange(nullptr);
+    Tex->Source.Init(Side,Side,Side,1,TSF_BGRA8,Pixels.GetData());
+    Tex->SRGB=false;
+    Tex->NeverStream=true;
+    Tex->Filter=TF_Bilinear;
+    Tex->CompressionSettings=TC_VectorDisplacementmap;
+    Tex->MipGenSettings=TMGS_NoMipmaps;
+    Tex->PostEditChange();
+    Tex->MarkPackageDirty();
+    return Tex;
 }
 
 UTexture2D* UGrassAssetBuilder::BakeMinerals()

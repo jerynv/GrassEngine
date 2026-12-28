@@ -1,0 +1,157 @@
+// Adapted from Cloud Lab, engine/volume.glsl and engine/bake.glsl (ca81df1).
+// Copyright (c) 2026 Lovis Odin, MIT. See CloudLab-LICENSE.txt.
+#include "/Engine/Public/Platform.ush"
+
+Texture3D<float> Shape;
+Texture3D<float4> Cells;
+Texture3D<float2> Field;
+Texture3D<float4> Visibility;
+SamplerState ClampSampler;
+SamplerState WrapSampler;
+RWTexture3D<float2> FieldOut;
+RWTexture3D<float4> VisibilityOut;
+RWTexture3D<float4> LightOut;
+
+float3 Span;
+float3 NoiseOrigin;
+float3 Sun;
+float3 InvSize;
+float Centre;
+float Erosion;
+float Extinction;
+uint Kind;
+
+float4 CellsAt(float3 p) { return Cells.SampleLevel(WrapSampler, p+NoiseOrigin, 0); }
+float Worley(float4 v) { return dot(v.gba,float3(.64,.265,.095))-.485; }
+float CloudForm(float3 p)
+{
+    float3 uv=(p-float3(0,Centre,0))/Span+.5;
+    return (Shape.SampleLevel(ClampSampler,uv,0)-.5)*1.68;
+}
+
+float structure(float3 p){
+  float base=CloudForm(p);
+  if(base<-.61&&Kind!=7&&Kind!=6&&Kind!=2&&Kind!=3)return -.5;
+  float4 m=CellsAt(p*.077);
+  float4 a=CellsAt(.147*p+.064*(m.brg-.5));
+  float4 b=CellsAt(.359*p+.046*(a.rab-.5));
+  float4 c=CellsAt(.782*p+.041*(b.rga-.5));
+  if(Kind==2){
+    float curve=.24*sin(.75*p.x+.48*p.z+NoiseOrigin.z*4.)+.27*sin(p.z*.8);
+    float3 pos=p-float3(0.,curve+.13*p.x-.019*p.x*p.x,.21*p.x);
+    float4 tails=CellsAt(pos*float3(.052,.61,.239)+.069*(m.rga-.5));
+    float4 fibres=CellsAt(pos*float3(.076,1.41,.61)+.041*(tails.rgb-.5));
+    float lines=.48*(tails.r-.5)+.26*Worley(tails)+.18*Worley(fibres)+.16*(fibres.r-.5);
+    return .44*CloudForm(pos+.31*(m.brg-.5))+Erosion*lines-.131;
+  }
+  if(Kind==3){
+    float3 q=p;
+    q.y+=.019*p.x*p.x+.01*p.z*p.z+.032*sin(p.x*1.72+NoiseOrigin.y*6.);
+    float d=CloudForm(q+.09*(a.rgb-.5));
+    return d+Erosion*(.079*(m.r-.5)+.049*Worley(b)+.033*Worley(c));
+  }
+  if(Kind==4){
+    return CloudForm(p+.235*(m.gbr-.5)+.133*(a.rgb-.5))+
+           .25*(m.r-.5)+Erosion*(.106*Worley(a)+.06*Worley(b)+.053*Worley(c));
+  }
+  float3 q=p+.49*(a.rbg-.5)+.28*(m.gbr-.5);
+  float d=CloudForm(q);
+  if(Kind==6){
+    float2 axis=p.xz-float2(-1.04+p.y*.24,-.23)+.44*(m.gb-.5);
+    float radius=length(axis*float2(.96,1.14));
+    float spin=atan2(axis.y,axis.x)+NoiseOrigin.x*6.28;
+    float band=p.y+.17*radius+.39*sin(spin*2.+radius*.61)+.49*(m.r-.5);
+    float shelf=.32-abs(frac(.81*band+.13*sin(spin))-.5);
+    float wall=1.67+.96*p.y+.79*sin(band*4.9)+.63*sin(spin*3.-p.y)+.53*(a.g-.5)-radius;
+    float lathe=min(min(wall,.65*shelf),min(p.y-1.27,6.2-p.y));
+    d=max(d-.28,lathe*2.32);
+    return d+.38*(a.r-.5)+Erosion*(.28*Worley(b)+.182*Worley(c)+.21*(b.r-.5)-.018);
+  }
+  if(Kind==7){
+    float sea=1.26+1.22*(m.r-.5)+.91*Worley(a)-p.y;
+    d=max(d,min(sea,p.y+.6));
+  }
+  if(Kind==1&&p.y>7.){
+    float4 ice=CellsAt(p*float3(.038,.58,.21)+.044*(a.grb-.5));
+    d+=smoothstep(7.,8.3,p.y)*(.53*(ice.r-.5)+.39*Worley(ice));
+  }
+  d+=.58*(m.r-.5)+.52*Worley(a)+.23*(a.r-.5);
+  d+=Erosion*(.43*Worley(b)+.275*Worley(c)+.24*(b.r-.5)-.045);
+  if(Kind!=0)return min(d,p.y+.08+.14*(m.g-.5)+.15*Worley(b));
+  // Dry air entrained between rising columns leaves irregular, connected
+  // low-density pockets. They admit sunlight well inside the formation.
+  float3 axis=float3(.48+.27*sin(1.8*p.z+NoiseOrigin.y*5.),
+                 1.99+.24*sin(1.47*p.z+.3)+.15*p.x,0.);
+  float2 gap=(p.xy-axis.xy)+.57*(m.br-.5)+.33*(a.rb-.5);
+  float ch=length(gap*float2(.91,1.24))-.54-.18*sin(p.z*2.1+NoiseOrigin.x*6.);
+  float cleft=length(float2(p.y-axis.y+.26*(a.g-.5),p.z-.6*p.x+.34*(m.r-.5)))-.48;
+  d=min(d,min(ch,cleft)+.56*(a.r-.5)+.31*Worley(b)+.17*Worley(c));
+  // The condensation level flattens only the underside.
+  d=min(d,p.y+.095+.18*(m.g-.5)+.11*Worley(b));
+  return d;
+}
+
+// Exact multiples of an 8 x 4 x 4 thread group in every supported preset.
+[numthreads(8,4,4)]
+void ErodeCS(uint3 id : SV_DispatchThreadID)
+{
+    float3 uv=(id+.5)*InvSize;
+    float3 p=(uv-.5)*Span+float3(0,Centre,0);
+    float3 edge=abs(uv-.5);
+    float wall=(Kind==5 || Kind==7)?edge.y:max(edge.x,max(edge.y,edge.z));
+    float sdf=lerp(structure(p),-.5,smoothstep(.456,.498,wall));
+    FieldOut[id]=float2(saturate(sdf+.5),smoothstep(-.018,.181,sdf));
+}
+
+float mass(float3 uv)
+{
+    return Field.SampleLevel(ClampSampler,uv,0).g;
+}
+
+[numthreads(8,4,4)]
+void LightCS(uint3 id : SV_DispatchThreadID)
+{
+    float3 uv=(id+.5)*InvSize;
+    float3 dir=Sun/Span;
+    float tau=0, ds=.063;
+    float3 q=uv;
+    // The first 205 m are resolved at the camera sample in CloudLight.hlsl.
+    q+=dir*.205;
+    [loop] for (int i=0; i<15; ++i)
+    {
+        tau+=ds*mass(q+dir*(.49*ds));
+        q+=dir*ds;
+        if (tau*Extinction>85 || any(abs(q-.5)>.5)) break;
+        ds*=1.304;
+    }
+    tau*=Extinction;
+    float3 up=float3(0,1.0/Span.y,0);
+    float3 side=normalize(float3(Sun.x,.001,Sun.z))/Span;
+    float cover=.31*mass(uv+.11*up)+.30*mass(uv+.32*up)+.23*mass(uv+.74*up)+.16*mass(uv+1.54*up);
+    float reflected=mass(uv)*(.67*exp(-.21*tau)+.33*exp(-.047*tau));
+    float lower=.26*mass(uv-.12*up)+.28*mass(uv-.29*up)
+              +.24*mass(uv+.38*side-.16*up)+.22*mass(uv+.89*side-.30*up);
+    VisibilityOut[id]=float4(rcp(1+.24*tau),exp(-3.8*cover),reflected,exp(-4.15*lower));
+}
+
+float nearby(float3 p, float stride)
+{
+    float3 h=InvSize*stride;
+    // Eight trilinear gathers approximate a broad lobe without a mip chain.
+    float value=0;
+    [unroll] for (int i=0; i<8; ++i)
+    {
+        float3 offset=float3((i&1)?1:-1,(i&2)?1:-1,(i&4)?1:-1);
+        value+=Visibility.SampleLevel(ClampSampler,p+h*offset,0).b;
+    }
+    return value*.125;
+}
+
+[numthreads(8,4,4)]
+void BounceCS(uint3 id : SV_DispatchThreadID)
+{
+    float3 uv=(id+.5)*InvSize;
+    float4 cache=Visibility.Load(int4(id,0));
+    cache.b=.31*nearby(uv,1.1)+.52*nearby(uv+float3(0,.042,0),2.8);
+    LightOut[id]=cache;
+}

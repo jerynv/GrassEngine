@@ -7,9 +7,10 @@
 #include "ValleyWalk.generated.h"
 
 class ARiverValley;
+class AGrassCloudSky;
 class UCameraComponent;
 class FValleyCapture;
-enum class EValleyRoute : uint8 { River, Habitats, Peaks };
+enum class EValleyRoute : uint8 { River, Habitats, Peaks, Weather };
 
 UCLASS(NotPlaceable,NotBlueprintable)
 class AValleyHUD final : public AHUD
@@ -54,12 +55,22 @@ private:
     static constexpr int TourLength=7;
     static constexpr int JourneyLength=12;
     static constexpr int SummitLength=5;
+    static constexpr int WeatherLength=8;
     EValleyRoute Route=EValleyRoute::River;
     float PathHeight=-1;
     float TourTime=-1;
     int32 LightMode=0;
     int32 AppliedLight=0;
     int32 LitSeed=0;
+    TWeakObjectPtr<AGrassCloudSky> Sky;
+    int32 CloudMode=-1,CloudKind=0,CloudQuality=1;
+    TOptional<int32> WeatherSeed,PreviewCloudSeed;
+    float CloudRate=1;
+    int32 CloudSeed() const;
+    int32 CurrentWeather() const;
+    void Weather();
+    void WeatherView(int32 Cut,float Motion);
+    FString WeatherName() const;
     void LightValley();
     FString LightName() const;
     void TourView(int32 Cut,float Motion,EValleyRoute Trip);

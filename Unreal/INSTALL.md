@@ -10,6 +10,10 @@ For frequent height edits, enable **Cache Mountain Shape** under the advanced mo
 
 **For existing ground**, place **Grass Field** over a surface that blocks world-static queries. Choose **Trace World Static**, set the extent and trace height, then **Rebuild** and save the level. The default field is 40 × 40 m. Rebuild after moving the field, editing the ground or changing the detail and distance settings.
 
+**For clouds**, leave Sky Atmosphere and your directional light in place. Disable any other Volumetric Cloud component and place **Grass Cloud Sky**. Aim the main bank by turning the actor. Try **Cumulus** at seed 18 and set **Distance Km** to 8.7. In Blueprint, call **Set Weather** with a seed and family. Use **Update Clouds** after changing other properties. **Balanced** is the default quality. **Fast** takes fewer samples and **Cinematic** adds detail at the edges.
+
+The sky needs a desktop rendering path with volume textures, compute shaders and volumetric clouds enabled. To show cloud shadows, turn on **Cast Cloud Shadows** on the sun. When photographing the range from above, raise **Mountain View Height Metres** to the highest camera altitude and click **Rebuild Mountains**. The sky in the sample uses 1,800 m. The Cloud Lab portions are covered by `CloudLab-LICENSE.txt`.
+
 ## Keep your Landscape textured beyond the last blades
 
 1. Enable **Show Plugin Content** in the Content Browser. Find `/GrassEngine/Meadow/MF_GrassCover` and drag it into the ground material. This is an optional change to your material.
