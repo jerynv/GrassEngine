@@ -33,7 +33,7 @@ The camera tilts up to keep the summit in view. Its position and compass bearing
 
 ![Alpine foothills below the main divide, seed 9000](alpine.webp)
 
-The Unreal landscape spans **32.768 km** on each axis. Only the inner 4.53 km square supports ground queries and optional collision. The walking demo keeps the camera within 155 m of the centre on each axis. In Unity the outer ridge mesh ends 13.4 km from the centre and the playable area is 192 m square. The two engines use different generators. A seed repeats its own landscape within each engine.
+The Unreal landscape spans **32.768 km** on each axis. You can walk across the full surface, including the reverse slopes. **End** visits three elevations in the range. **Tab** leads to the [Highland trail](../highlands/README.md). The [Unity Highlands](../../Unity/Documentation~/Highlands.md) cover 12.8 by 14.5 km. The two engines use different generators, so a seed repeats within its own engine.
 
 ## How the ridges work
 
@@ -45,9 +45,9 @@ Rock shading follows gravity down the faces. A separate projection covers the fl
 
 The generator samples 2,048 profiles, each with 257 heights. It keeps potential skylines and their shoulders at full resolution and simplifies flatter stretches. A long triangle joining two ridges can fill a saddle when viewed from the side. Keeping the low point behind a crest and a short section of its back slope prevents most of those errors. Adjacent profiles share their boundary even when one needs fewer samples.
 
-The mesh stays fixed while the camera moves. Use **Valley** for views from the river and **Full** for cameras farther afield. **Off** restores the short horizon. Neither detail setting adds collision to the distant rock. Generation is synchronous, so change seeds at a loading boundary if a pause would interrupt play.
+The mesh stays fixed while the camera moves. Use **Valley** for views from the river and **Traverse** for travel. Traverse keeps the reverse slopes and adds smaller triangles around the high points. With **Travel Detail** on, permanent stone follows each crest. Use **Sample Walking Surface** to include the tops of those rocks or **Sample Surface** for the terrain underneath. **Full** keeps every original sample and **Off** restores the short horizon. Terrain collision is optional. Generation is synchronous, so change seeds at a loading boundary if a pause would interrupt play.
 
-For live height changes in Unreal, enable **Cache Mountain Shape** before the first build. That keeps about 2 MiB of rock heights in memory. The next adjustment only needs to rescale them, blend the foothills, filter the result and build the mesh. The sample enables it by default.
+For live height changes in Unreal, enable **Cache Mountain Shape** before the first build. That keeps about 2 MiB of rock heights in memory. In the river valley, subsequent adjustments reuse those heights, rebuild the mesh and move the summit rocks. Changing the relief in the Highlands also reshapes the valley and replants the slopes. The sample enables the cache by default.
 
 [Terrain](../../Unreal/GrassEngine/Source/GrassEngine/Public/MountainModel.h) · [Mesh](../../Unreal/GrassEngine/Source/GrassEngine/Public/MountainMesh.h) · [Tree line](../../Unreal/GrassEngine/Source/GrassEngine/Public/MountainForest.h) · [Rock and snow](../../Unreal/Materials/Mountain.hlsl)
 

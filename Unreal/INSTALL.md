@@ -4,9 +4,13 @@ Copy the GrassEngine folder into your project's `Plugins` directory and rebuild.
 
 **For a new landscape**, place **River Valley** in a lit level at unit scale. Set the seed and season and choose **Rebuild**. Its terrain uses the locations of accepted grass clumps to shade the distant ground automatically.
 
-**Mountain Detail** defaults to **Valley**. Choose **Full** for a camera that leaves the central valley, or **Off** to keep the old horizon. Change **Mountain Height Scale** between 0.35 and 1.55 and click **Rebuild Mountains**. The mountains reach 16.384 km in each direction. Surface queries and optional collision end at about 2.26 km. The mountain material uses the first atmosphere sun for ridge shadows.
+**Mountain Detail** defaults to **Valley**. Choose **Traverse** to travel over the ridges. **Full** keeps every original radial sample and **Off** restores the short horizon. Change **Mountain Height Scale** between 0.35 and 1.55 and click **Rebuild Mountains**. The mountains reach 16.384 km in each direction. With the mountains enabled, **Sample Surface** and **Terrain Collision** cover the entire range. The mountain material uses the first atmosphere sun for ridge shadows.
 
-For frequent height edits, enable **Cache Mountain Shape** under the advanced mountain settings. It keeps about 2 MiB per valley in memory. The demo enables it for the **−** and **=** keys. A new seed replaces those heights.
+**Sample Surface** gives the ground and water heights. **Sample Walking Surface** returns the top of the ground, permanent stone and walls. Clear **Include Water** to query the lake bed. Both take local XY in centimetres and work with **Terrain Collision** turned off. Turn collision on for a character that uses physics.
+
+Turn on **Highlands** and **Traverse**, then click **Rebuild** to generate the loch and the trail. Set **Track Actor** to the character that should carry the detailed grass with it. For a free camera, call **Update Ground Cover** with its actor-local XY in centimetres. **Distant Tufts** controls the second layer on Highland grass. **Stone Contact Shadows** adds soft shade under loose stones. Switch it off before the first walk to skip the contact texture. These settings use the meshes, masks and CC0 terrain scans bundled with the plugin. The source names, links and file checksums are in `Extras/Materials/HighlandTiles.json`.
+
+For frequent height edits, enable **Cache Mountain Shape** under the advanced mountain settings. It keeps about 2 MiB per valley in memory. The demo enables it for the **−** and **=** keys. A new seed replaces those heights. In the Highlands, changing the height also rebuilds the valley, path and vegetation.
 
 **For existing ground**, place **Grass Field** over a surface that blocks world-static queries. Choose **Trace World Static**, set the extent and trace height, then **Rebuild** and save the level. The default field is 40 × 40 m. Rebuild after moving the field, editing the ground or changing the detail and distance settings.
 

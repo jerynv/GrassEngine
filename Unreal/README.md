@@ -27,32 +27,44 @@ For a camera above the valley, set **Mountain View Height Metres** on **River Va
 
 The included Meadow project disables Nanite with `r.Nanite=0` in [DefaultEngine.ini](Meadow/Config/DefaultEngine.ini). Its meshes use conventional LODs. This avoids a UE 5.8.3 Nanite scene update assertion reproduced on Mac while switching shadows on large instance batches. The plugin does not change the rendering settings of other projects. The [stress test](../docs/VALLEY.md#verification) exercises shadow and visibility changes.
 
-The river and terrain are continuous meshes. The river uses **Single Layer Water**. Enable desktop shader support and configure your reflection and shadow settings for the target GPU. Terrain uses 36 tiled mesh components. Collision defaults on for new actors and cooks asynchronously in game worlds. The walk-through disables collision and queries heights directly. Trees, rocks and water are visual only. The detailed planting covers the central valley. The demo bounds movement to ±155 m.
+The river and terrain are continuous meshes. The river uses **Single Layer Water**. Enable desktop shader support and configure your reflection and shadow settings for the target GPU. Terrain uses 36 tiled mesh components. Collision defaults on for new actors and cooks asynchronously in game worlds. **Terrain Collision** includes permanent crags, boulders and field walls. Trees, loose stones and water have no physics bodies.
+
+**Sample Surface** returns the terrain and water heights in local centimetres. **Sample Walking Surface** also checks the stone meshes. Turn off **Include Water** to follow the bottom of the loch. The walk-through uses this second query with water included, so you can climb over rock and cross water with physics disabled.
+
+### Highlands
+
+[Play Highlands](../Play%20Highlands.command) opens just above the fields. **Tab** switches between the river and the loch. Press **5**, then hold **W** to climb and **S** to retrace the route. Look around with the mouse. **A** or **D** leaves the track. **1** through **4** visit the shore, pastures, moor and ridge. Press **End** to visit the outer range.
+
+For your own level, enable **Highlands**, choose **Traverse** and rebuild. Assign your character with **Track Actor**, or call **Update Ground Cover** for a camera. **Travel Detail** adds grass and loose stones nearby. **Distant Tufts** adds a second layer across the hillside. **Stone Contact Shadows** darkens the ground under loose stones. Switching it off before the first walk saves a 1,280 × 1,280 single-channel texture per valley. [Terrain, controls and measurements](../docs/highlands/README.md)
 
 ### Mountains
 
-Start at seed `1337` or try `9000` with daylight to see the high peaks. Set **Mountain Height Scale** between 0.35 and 1.55 and choose **Rebuild Mountains**. In the sample, press **-** or **=** to change the height live. Use the **Highest Summit Metres**, **Mountain Triangles** and **Timber Triangles** readouts to check the result. The material uses the first atmosphere sun for broad shadows. Seasonal snow changes with **Set Season**.
+Start at seed `1337` or try `9000` with daylight to see the high peaks. Set **Mountain Height Scale** between 0.35 and 1.55 and choose **Rebuild Mountains**. In the sample, press **-** or **=** to change the height live. The river stays put. In the Highlands, changing the height rebuilds the slopes, trail and planting together. Use the **Highest Summit Metres**, **Mountain Triangles** and **Timber Triangles** readouts to check the result. The material uses the first atmosphere sun for broad shadows. Seasonal snow changes with **Set Season**.
 
 Enable **Cache Mountain Shape** in the advanced settings for repeated edits. It keeps about 2 MiB of unscaled heights per valley in memory, so changing heights or detail can skip the geology calculation. The sample enables this for live editing. New actors leave it off. **Off** releases the cached heights.
 
 | Mountain Detail | Use |
 | --- | --- |
 | Valley | Default for observers in the central valley. The mesh stays fixed as the camera moves. |
-| Full | Retains every sample on the distant slopes. Use this for views farther from the river. |
+| Traverse | Keeps the reverse slopes and adds finer triangles around the highest crest in each sector. Use this for travel. |
+| Full | Retains every original radial sample for comparisons. |
 | Off | Restores the shorter horizon and original terrain resolution. |
 
-The range extends to 16.384 km on each axis. Terrain collision and surface queries end at 2.264 km. The eight outer sectors have no collision, navigation or shadow-map draws. [Shapes, measurements and camera comparisons](../docs/mountains/README.md)
+The range extends to 16.384 km on each axis. **Sample Surface** and optional **Terrain Collision** cover all eight sectors. The sample camera reads the same triangles without waiting for a physics cook. The outer sectors cast no shadow maps and add no navigation data. [Shapes, measurements and camera comparisons](../docs/mountains/README.md)
 
 ### Blueprint interface
 
 | Function | Result |
 | --- | --- |
 | Generate | Rebuild from a signed 32-bit seed. Generation is synchronous. Call at a loading boundary or on request. |
-| Rebuild Mountains | Apply height or detail changes to the outer mesh. Switching to or from **Off** rebuilds the basin as well. |
+| Rebuild Mountains | Apply height or detail changes. Rebuilds the basin in the Highlands and when switching to or from **Off**. |
+| Update Ground Cover | Move the local grass and gravel to the target XY in centimetres. Use local coordinates. |
 | Next Habitat Seed | Find a seed for the next of eight regions with a hash search. Pass it to Generate. |
 | Region Name / Reach Name | Read the habitat and lower river form for the active layout. |
 | Set Season | Change leaves, flowering, bark, snow, ground and grasses in place. Use the function to apply a runtime change. |
 | Sample Surface | At local XY in cm, return land Z and water Z in cm, root moisture and canopy shade. Water Z equals land Z on dry ground. |
+| Sample Walking Surface | Return the top of the terrain, permanent rock and field walls in local cm. Include Water defaults on. |
+| Travel Extent Metres | Return the half-width of the generated landscape. |
 | Sample Current | At local XY in cm, return visual drift in cm/s and depth in cm. Returns false outside the mesh and on dry ground. |
 | Plant Count / Read Plant | Read a 0-based census of trees, shrubs and herbs. Includes the family, life stage, local root, vitality, root moisture and family count. A seed change invalidates old indices. |
 
@@ -165,6 +177,9 @@ python3 Unreal/Scripts/valley.py skybench --view 13 --cloud cumulus --light day
 python3 Unreal/Scripts/valley.py ranges --view 11
 python3 Unreal/Scripts/valley.py play --seed 17 --season autumn
 python3 Unreal/Scripts/valley.py walk
+python3 Unreal/Scripts/valley.py stops --height 1080 --label Loch
+python3 Unreal/Scripts/valley.py highlands --height 1080 --stream --label Trail
+python3 Unreal/Scripts/valley.py hike --height 810 --label TimedWalk
 python3 Unreal/Scripts/meadow.py play
 python3 tools/test_models.py
 ```
@@ -173,7 +188,9 @@ The first command runs Unreal's BuildPlugin, updates the editor modules and writ
 
 Build the native Apple silicon game with `python3 Unreal/Scripts/standalone.py`. It uses the installed engine's bundled .NET 10 and Xcode. It stages a project copy, compiles, cooks, generates the app bundle with UnrealBuildTool, packages and verifies the signature. An existing `Dist/Meadow.app` is preserved. Move it before requesting a fresh build. The app is locally signed for development and is not notarized for distribution.
 
-The capture tool supports `stills`, `atlas`, `look`, `film`, `journey`, `summits`, `weather`, `skies`, `walk`, `stress`, `ranges`, `skybench` and `bench`. Add `--app` for the signed game. `--startup` exercises its configured startup map. `--label Example` writes into `Unreal/Meadow/Saved/ValleyCapture/Example`. Movie modes use ffmpeg and ffprobe. `--keep-frames` retains the source PNGs. For lower river rapids use `look --seed 0 --view 0 --light day`.
+The capture tool supports `stops`, `highlands`, `hike`, `stills`, `atlas`, `look`, `film`, `journey`, `summits`, `weather`, `skies`, `walk`, `stress`, `ranges`, `skybench` and `bench`. Add `--app` for the signed game. `--startup` exercises its configured startup map. `--label Example` writes into `Unreal/Meadow/Saved/ValleyCapture/Example`. Movie modes use ffmpeg and ffprobe. `--keep-frames` retains the source PNGs. For lower river rapids use `look --seed 0 --view 0 --light day`.
+
+The [Highland guide](../docs/highlands/README.md) covers the terrain scans and the timed climb. Use `--no-tufts` to isolate the middle distance or `--no-stone-contacts` to compare ground shading. A movie recorded with `--stream` keeps the middle frame of each shot and deletes the rest as it encodes.
 
 To edit the cloud material, change [CloudAir](Materials/CloudAir.hlsl) or [CloudLight](Materials/CloudLight.hlsl) and run `python3 Unreal/Scripts/meadow.py bake --clouds-only`. The editor generates the [noise tile](GrassEngine/Source/GrassEngineEditor/Private/CloudCells.h) in C++. The [compute shaders](GrassEngine/Shaders/Private/CloudField.usf) load directly from the plugin. The material and noise volume come prebuilt.
 
