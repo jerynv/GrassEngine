@@ -78,10 +78,13 @@ struct Surface
         struct Front { Point a,b; };
         Point point(int column,int offset,float scale) const
         {
+#if defined(__clang__) && defined(__FAST_MATH__)
+#pragma clang fp reassociate(off)
+#endif
             const int id=columns[column].vertex+offset;
             const float r=points[id].coordinate;
-            // Keep the product in float, as in Range::vertex. The radius
-            // and rounded lateral position both matter on a long, thin face.
+            // Round r * slope as Range::vertex does before scaling to cm.
+            // Reassociating these products can move the edge of a thin face.
             const float slope=float(column-(number%2?0:Wedges))/Wedges;
             return {r*scale,r*slope*scale,id};
         }

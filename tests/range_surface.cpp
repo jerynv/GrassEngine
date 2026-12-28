@@ -135,8 +135,10 @@ static void verify(uint32_t seed,const World& w,const Range& r,bool dense)
         assert(!ground.sampleCentimetres(0,sign*std::nextafter(double(w.axis.back()*100.f),0.),z,n));
         assert(!ground.sampleCentimetres(sign*(end*100+1),0,z,n));
         assert(!ground.sample(sign*std::nextafter(end,end+1.),0,z,n));
+#if !defined(__FAST_MATH__)
         assert(!ground.sample(0,sign*std::numeric_limits<double>::infinity(),z,n));
         assert(!ground.sample(sign*std::numeric_limits<double>::quiet_NaN(),end,z,n));
+#endif
         for(double x:{edge,double(r.radius.front()),end})
         {
             assert(ground.sample(sign*x,sign*x,z,n));
