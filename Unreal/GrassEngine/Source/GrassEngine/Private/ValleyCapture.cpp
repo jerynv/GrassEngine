@@ -6,6 +6,7 @@
 #include "ValleyModel.h"
 #include "ValleyCover.h"
 #include "FellRock.h"
+#include "Highlands.h"
 #include "Camera/CameraComponent.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/VolumetricCloudComponent.h"
@@ -234,6 +235,7 @@ public:
             Key(EKeys::V,81);
             Key(EKeys::Five,87);
             Key(EKeys::W,93,60);
+            Key(EKeys::Right,151,5);
             Key(EKeys::A,158,5);
             Key(EKeys::V,168);
             Key(EKeys::I,172);
@@ -251,6 +253,15 @@ public:
                (I==235 && P.View!=20) || (I==258 && P.View!=21) || (I==283 && P.View!=22) ||
                (I==350 && (!F.bHighlands || !P.bFollowPath || F.Seed!=Seed || !F.bCastGrassShadows)))
             { End(false); return; }
+            if(I==150 || I==157 || I==165)
+            {
+                const Valley::Fell::Shape Hill(F.GetBasin()->river,F.MountainHeightScale);
+                const float Offset=FRotator::NormalizeAxis(P.Heading-Hill.trailHeading(float(P.XY.X)));
+                if(I==157) HeldBearing=P.Heading;
+                if((I==150 && FMath::Abs(Offset)>.05f) || (I==157 && Offset<1.f) ||
+                   (I==165 && !FMath::IsNearlyEqual(HeldBearing,double(P.Heading),.01)))
+                { End(false); return; }
+            }
             if(I==79)
             {
                 // A cook that stripped the shared Chaos meshes would leave

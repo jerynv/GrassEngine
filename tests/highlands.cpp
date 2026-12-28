@@ -219,12 +219,26 @@ static void ledges()
     assert(shelf(.92f,145)>shelf(.81f,145));
 }
 
+static void checkBearings(const Fell::Shape& hill)
+{
+    for(float x=21;x<795;x+=.25f)
+    {
+        const float aim=hill.trailHeading(x);
+        const float ahead=std::atan2(hill.pathY(x+6)-hill.pathY(x),6.f)*(360.f/GrassModel::Tau);
+        // Keep the trail in view, with no more than 3 degrees of yaw per metre.
+        assert(std::abs(aim-ahead)<10.f);
+        const float step=length(.25f,hill.pathY(x+.25f)-hill.pathY(x));
+        assert(std::abs(hill.trailHeading(x+.25f)-aim)<3.f*step);
+    }
+}
+
 static void basin(uint32_t seed)
 {
     World w;
     w.prepare(seed,true);
     w.compactStrips=true;
     const Fell::Shape hill(w.river);
+    checkBearings(hill);
     for(int j=0;j<w.n;++j)
     {
         const auto row=hill.section(w.axis[j]);
@@ -358,5 +372,6 @@ int main()
     window();
     contacts();
     ledges();
+    for(uint32_t seed=0;seed<1024;++seed) checkBearings(Fell::Shape(Course(seed)));
     for(uint32_t seed:{1337u,0u,9000u,206u,12u,0x7fffffffu,0x80000000u,0xffffffffu}) basin(seed);
 }

@@ -60,6 +60,12 @@ struct Shape
         return -76.f+1.055f*x+15.f*std::sin(.024f*x+phase)+6.3f*std::sin(.063f*x+.59f*phase)
               +1.55f*std::sin(.17f*x+.42f*phase)+76.f*ramp(372,598,x)-31.f*ramp(627,785,x);
     }
+    // Face the bend just ahead. The wider chord keeps small wiggles in
+    // the path from swinging the view left and right at running speed.
+    float trailHeading(float x) const
+    {
+        return std::atan2(pathY(x+14)-pathY(x-8),22.f)*(360.f/GrassModel::Tau);
+    }
     float trail(float x,float y) const
     {
         if(x<0 || x>925) return 1000;

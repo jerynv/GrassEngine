@@ -939,7 +939,8 @@ void AValleyWalker::ReadInput(APlayerController& PC,float Dt)
             bGuide=false;
             Place(19);
             bFollowPath=true;
-            Heading=47;
+            const Valley::Fell::Shape Land(Field->GetBasin()->river,Field->MountainHeightScale);
+            Heading=Land.trailHeading(float(XY.X));
             Tilt=6;
             Notify(TEXT("W / S   Follow path     A / D   Leave path"));
         }
@@ -1006,10 +1007,15 @@ void AValleyWalker::ReadInput(APlayerController& PC,float Dt)
     if(V!=0 || bMap) bFollowPath=false;
     if(bFollowPath)
     {
+        if(U==0) { Move(); return; }
         const Valley::Fell::Shape Land(Field->GetBasin()->river,Field->MountainHeightScale);
         const float Along=float(XY.X);
         const float Grade=Land.pathY(Along+.5f)-Land.pathY(Along-.5f);
-        Trail(FMath::Clamp(Along+Speed*Dt*U/FMath::Sqrt(1+Grade*Grade),21.f,795.f));
+        const float Next=FMath::Clamp(Along+Speed*Dt*U/FMath::Sqrt(1+Grade*Grade),21.f,795.f);
+        // Apply only the change in bearing so the player can keep looking
+        // to either side or back downhill while walking in either direction.
+        Heading=FRotator::NormalizeAxis(Heading+(Land.trailHeading(Next)-Land.trailHeading(Along)));
+        Trail(Next);
         return;
     }
     XY+=FVector2D(C*U-S*V,S*U+C*V).GetSafeNormal()*(Speed*Dt);
