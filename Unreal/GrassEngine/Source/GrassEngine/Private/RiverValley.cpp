@@ -2,6 +2,7 @@
 #include "ValleyModel.h"
 #include "ValleyCover.h"
 #include "MountainMesh.h"
+#include "RangeSurface.h"
 #include "MountainForest.h"
 #include "UnrealEngine.h"
 #include "Async/ParallelFor.h"
@@ -137,6 +138,9 @@ ARiverValley::ARiverValley()
         auto* Sector=CreateDefaultSubobject<UProceduralMeshComponent>(FName(*FString::Printf(TEXT("Range_%02d"),K)));
         Configure(Sector);
         Sector->SetReceivesDecals(false);
+        Sector->SetCollisionObjectType(ECC_WorldStatic);
+        Sector->SetCollisionResponseToAllChannels(ECR_Block);
+        Sector->bUseComplexAsSimpleCollision=true;
         MountainTiles.Add(Sector);
     }
     for(int K=0;K<RiverTools::Tiles*RiverTools::Tiles;++K)
@@ -289,10 +293,22 @@ bool ARiverValley::ReadPlant(int32 Index,FValleyPlant& Info) const
     return true;
 }
 
+float ARiverValley::TravelExtentMetres() const
+{
+    return RangeGround?Valley::Mountain::Outer:Basin?Basin->axis.back():0.f;
+}
+
 bool ARiverValley::SampleSurface(FVector2D LocalXY,float& LandZ,float& WaterZ,float& Moisture,float& Shade) const
 {
     LandZ=WaterZ=Moisture=Shade=0;
-    if (!Basin || LocalXY.ContainsNaN() || LocalXY.GetAbsMax()>Basin->axis.back()*100.f) return false;
+    if(!Basin || LocalXY.ContainsNaN()) return false;
+    if(LocalXY.GetAbsMax()>Basin->axis.back()*100.f)
+    {
+        GrassModel::Vec Normal;
+        if(!RangeGround || !RangeGround->sampleCentimetres(LocalXY.X,LocalXY.Y,LandZ,Normal)) return false;
+        WaterZ=LandZ;
+        return true;
+    }
     const auto S=Basin->site(LocalXY.X*.01,LocalXY.Y*.01);
     LandZ=S.land*100; WaterZ=FMath::Max(LandZ,S.water*100);
     Moisture=S.wet; Shade=S.shade;
@@ -429,10 +445,16 @@ void ARiverValley::BuildMountains(bool KeepForest)
     MountainTriangles=0;
     if(!KeepForest) TimberTriangles=0;
     HighestSummitMetres=0;
+    SummitMetres=FVector::ZeroVector;
+    RangeGround.Reset();
     if(!bCacheMountainShape || MountainDetail==EMountainDetail::Off) CachedShape.Reset();
     if(MountainDetail==EMountainDetail::Off)
     {
-        for(auto& Sector:MountainTiles) if(Sector->GetNumSections()) Sector->ClearAllMeshSections();
+        for(auto& Sector:MountainTiles)
+        {
+            Sector->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            if(Sector->GetNumSections()) Sector->ClearAllMeshSections();
+        }
         return;
     }
     const bool Full=MountainDetail==EMountainDetail::Full;
@@ -440,6 +462,7 @@ void ARiverValley::BuildMountains(bool KeepForest)
     if(bCacheMountainShape && !CachedShape) CachedShape=MakeShared<RockCache>();
     auto* Cache=CachedShape.Get();
     Range Ridges(*Basin,FMath::Clamp(MountainHeightScale,.35f,1.55f),MountainViewHeightMetres);
+    Ridges.traverse=MountainDetail==EMountainDetail::Traverse;
     // Work on plain buffers only. UObject calls and section submission stay
     // on the game thread. Group adjacent rays to amortise scheduling overhead.
     constexpr int Batch=16;
@@ -455,17 +478,24 @@ void ARiverValley::BuildMountains(bool KeepForest)
     });
     Ridges.profiles.swap(Filtered);
     const double Sampled=FPlatformTime::Seconds();
+    auto Ground=MakeShared<Valley::Mountain::Surface>(Ridges);
+    const bool Collision=bTerrainCollision;
+    FVector Summits[Sectors]{};
     TArray<FProcMeshSection> Buffers;
     Buffers.SetNum(KeepForest?Sectors:Sectors*2);
     ParallelFor(Sectors,[&](int K)
     {
         auto& Surface=Buffers[K];
-        const int Estimate=(1+Columns/Sectors)*(Full?Depth+1:56)+Basin->mid+1;
+        const int Estimate=(1+Columns/Sectors)*(Full?Depth+1:Ridges.traverse?224:56)+Basin->mid+1;
         Surface.ProcVertexBuffer.Reserve(Estimate);
         Surface.ProcIndexBuffer.Reserve(Estimate*6);
-        Surface.bEnableCollision=false;
+        Surface.bEnableCollision=Collision;
+        auto& Tile=Ground->sectors[K];
+        Tile.reserve(Estimate);
         Ridges.mesh(*Basin,K,Full,[&](const Sample& A)
         {
+            Tile.vertex(A);
+            if(A.p.z>Summits[K].Z) Summits[K]=FVector(A.p.x,A.p.y,A.p.z);
             auto& V=Surface.ProcVertexBuffer.AddDefaulted_GetRef();
             V.Position=FVector(A.p.x*100,A.p.y*100,A.p.z*100);
             V.Normal=FVector(A.normal.x,A.normal.y,A.normal.z);
@@ -477,7 +507,11 @@ void ARiverValley::BuildMountains(bool KeepForest)
             V.UV3=FVector2D(H[2],H[3]);
             V.Color=FColor(uint8(H[4]*255+.5f),uint8(H[5]*255+.5f),uint8(H[6]*255+.5f),uint8(H[7]*255+.5f));
             Surface.SectionLocalBox+=V.Position;
-        },[&](int A,int B,int C){RiverTools::Tri(Surface,A,B,C);});
+        },[&](int A,int B,int C)
+        {
+            Tile.triangle(A,B,C);
+            RiverTools::Tri(Surface,A,B,C);
+        });
         if(KeepForest) return;
         auto& Woods=Buffers[K+Sectors];
         Woods.bEnableCollision=false;
@@ -492,12 +526,15 @@ void ARiverValley::BuildMountains(bool KeepForest)
             Woods.SectionLocalBox+=V.Position;
         },[&](int A,int B,int C){RiverTools::Tri(Woods,A,B,C);});
     });
+    RangeGround=MoveTemp(Ground);
     const double Meshed=FPlatformTime::Seconds();
     for(int K=0;K<Sectors;++K)
     {
         const auto& Surface=Buffers[K];
         MountainTriangles+=Surface.ProcIndexBuffer.Num()/3;
         HighestSummitMetres=FMath::Max(HighestSummitMetres,float(Surface.SectionLocalBox.Max.Z*.01));
+        if(Summits[K].Z>SummitMetres.Z) SummitMetres=Summits[K];
+        MountainTiles[K]->SetCollisionEnabled(Collision?ECollisionEnabled::QueryAndPhysics:ECollisionEnabled::NoCollision);
         MountainTiles[K]->SetProcMeshSection(0,Surface);
         if(!KeepForest)
         {

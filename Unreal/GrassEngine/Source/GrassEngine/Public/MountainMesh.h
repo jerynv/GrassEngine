@@ -60,6 +60,9 @@ struct Range
     static constexpr float ParallaxHeight=720.f;
     Divide geology;
     float viewHeight;
+    // A traveller can see the back of any ridge. In that case keep a
+    // height error envelope on both flanks instead of eliding hidden rows.
+    bool traverse=false;
     std::vector<Column> profiles;
     std::vector<int> border;
     std::array<float,Depth+1> radius,blend,nearBias;
@@ -183,7 +186,7 @@ struct Range
         {
             const float r=radius[j];
             const float angle=(z[j]-eye)/r;
-            const bool reverse=angle<horizon-.0034f;
+            const bool reverse=!traverse && angle<horizon-.0034f;
             // A single chord across the back of two ridges can cut across
             // the sky when seen from the side. Keep the lowest apparent
             // point between them, plus an anchor just past a high lip if the
@@ -203,7 +206,7 @@ struct Range
                 lo=-1e6f;
                 hi=1e6f;
             }
-            if(crest[j] || j-base>=(reverse?MaxHidden:10) || j==Depth)
+            if(crest[j] || j-base>=(reverse?MaxHidden:traverse?5:10) || j==Depth)
             {
                 strip.row[strip.count++]=base=j;
                 lo=-1e6f;
@@ -211,7 +214,7 @@ struct Range
             }
             else if(!reverse)
             {
-                const float error=.00072f*(r-160.f);
+                const float error=traverse?std::min(3.4f,.00033f*r):.00072f*(r-160.f);
                 const float inv=1.f/(r-radius[base]);
                 lo=std::max(lo,(z[j]-z[base]-error)*inv);
                 hi=std::min(hi,(z[j]-z[base]+error)*inv);

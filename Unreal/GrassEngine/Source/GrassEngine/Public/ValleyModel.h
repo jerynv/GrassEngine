@@ -336,7 +336,7 @@ struct World
     static constexpr int Core=152;
     static constexpr float CoreStep=.5f;
 
-    void prepare(uint32_t key)
+    void prepare(uint32_t key,bool wideShelf=false)
     {
         river=Course(key);
         compactStrips=false;
@@ -347,7 +347,16 @@ struct World
         for(float d=0;d<2300.f;d+=step)
         {
             distances.push_back(d);
-            if(d>=76 && d<158) step=1.f;
+            // The highland track and outcrops continue far beyond the old
+            // floodplain. Spend the extra rows there, not out in the lake.
+            if(wideShelf && d>=76.f)
+            {
+                if(d<188.f) step=1.25f;
+                else if(d<420.f) step=2.25f;
+                else if(d<800.f) step=3.35f;
+                else step=std::min(36.f,step*1.052f);
+            }
+            else if(d>=76 && d<158) step=1.f;
             else if(d>=158) step=std::min(39.f,step*(d<290?1.026f:1.032f));
         }
         mid=int(distances.size())-1;

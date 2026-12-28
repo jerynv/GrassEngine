@@ -5,7 +5,7 @@
 #include "RiverValley.generated.h"
 
 class UProceduralMeshComponent;
-namespace Valley { struct World; namespace Mountain { struct RockCache; } }
+namespace Valley { struct World; namespace Mountain { struct RockCache; struct Surface; } }
 
 UENUM(BlueprintType)
 enum class EValleySeason : uint8 { Spring, Summer, Autumn, Winter };
@@ -18,7 +18,9 @@ enum class EMountainDetail : uint8
     /** Static profiles simplified for observers inside the valley. */
     Valley,
     /** Keep every radial sample. Useful for views from outside the valley. */
-    Full
+    Full,
+    /** Keep the reverse slopes of every mountain for travel beyond the valley. */
+    Traverse
 };
 
 /** Immutable observations from the current seed. Index order is stable across seasons. */
@@ -55,7 +57,7 @@ public:
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Transient,Category="Valley")
     TObjectPtr<UProceduralMeshComponent> Channels;
 
-    /** Distant, visual-only relief. The basin owns the walkable surface. */
+    /** Rendered range. Terrain Collision includes its rock but excludes the tree line. */
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Transient,Category="Valley")
     TArray<TObjectPtr<UProceduralMeshComponent>> MountainTiles;
 
@@ -82,6 +84,14 @@ public:
 
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Transient,Category="Valley|Mountains")
     float HighestSummitMetres=0.f;
+
+    /** Highest emitted vertex of the range in actor-local metres. */
+    UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Transient,Category="Valley|Mountains")
+    FVector SummitMetres=FVector::ZeroVector;
+
+    /** Half-width of the built landscape in local metres. */
+    UFUNCTION(BlueprintPure, Category="Valley")
+    float TravelExtentMetres() const;
 
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Transient,Category="Valley")
     TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> Groves;
@@ -184,6 +194,7 @@ protected:
 private:
     TSharedPtr<Valley::World> Basin;
     TSharedPtr<Valley::Mountain::RockCache> CachedShape;
+    TSharedPtr<Valley::Mountain::Surface> RangeGround;
     UPROPERTY(Transient)
     TArray<TObjectPtr<UMaterialInstanceDynamic>> Palette;
 

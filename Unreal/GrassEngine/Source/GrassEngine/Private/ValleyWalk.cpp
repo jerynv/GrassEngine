@@ -42,7 +42,7 @@ void ARiverValleyGameMode::InitGame(const FString& Map,const FString& Options,FS
             It->MountainViewHeightMetres=1800;
         int32 Topology=0;
         if(FParse::Value(FCommandLine::Get(),TEXT("ValleyRange="),Topology))
-            It->MountainDetail=EMountainDetail(FMath::Clamp(Topology,0,2));
+            It->MountainDetail=EMountainDetail(FMath::Clamp(Topology,0,3));
         float Relief=1;
         if(FParse::Value(FCommandLine::Get(),TEXT("ValleyRelief="),Relief))
             It->MountainHeightScale=FMath::Clamp(Relief,.35f,1.55f);
@@ -178,9 +178,9 @@ FString AValleyWalker::LightName() const
 
 void AValleyWalker::Move()
 {
-    const auto S=Field->GetBasin()->site(float(XY.X),float(XY.Y));
-    const float Level=FMath::Max(S.land,S.water);
-    SetActorLocation(FVector(100*XY.X,100*XY.Y,100*Level));
+    float Ground,Water,Wet,Shade;
+    if(!Field->SampleSurface(XY*100.,Ground,Water,Wet,Shade)) return;
+    SetActorLocation(FVector(100*XY.X,100*XY.Y,Water));
     Eye->SetRelativeLocation(FVector(0,0,bMap?16800:Elevation*100));
     Eye->SetWorldRotation(FRotator(bMap?-89.9f:Tilt,bMap?90:Heading,0));
     Eye->SetFieldOfView(bMap?77:Lens);
@@ -598,9 +598,10 @@ FString AValleyWalker::SpecimenInfo() const
     const auto& World=*Field->GetBasin();
     if(Focus<0 || Focus>=int(World.plants.size()))
     {
-        const auto S=World.site(XY.X,XY.Y);
+        float Ground,Water,Wet,Shade;
+        if(!Field->SampleSurface(XY*100.,Ground,Water,Wet,Shade)) return FString();
         return FString::Printf(TEXT("Ground  %+.1f m     Water  %.2f m     Moisture  %.0f%%     Shade  %.0f%%"),
-            S.land,FMath::Max(0.f,S.water-S.land),100*S.wet,100*S.shade);
+            .01*Ground,.01*(Water-Ground),100*Wet,100*Shade);
     }
     const auto& P=World.plants[Focus];
     return FString::Printf(TEXT("Vitality  %.0f%%     Root moisture  %.0f%%     Elevation  %+.1f m"),
@@ -818,8 +819,9 @@ void AValleyWalker::ReadInput(APlayerController& PC,float Dt)
     const float U=Axis(EKeys::W,EKeys::S),V=Axis(EKeys::D,EKeys::A);
     if(U!=0 || V!=0) Focus=-1;
     XY+=FVector2D(C*U-S*V,S*U+C*V).GetSafeNormal()*(Speed*Dt);
-    XY.X=FMath::Clamp(XY.X,-155.,155.);
-    XY.Y=FMath::Clamp(XY.Y,-155.,155.);
+    const double Edge=Field->TravelExtentMetres()-.5;
+    XY.X=FMath::Clamp(XY.X,-Edge,Edge);
+    XY.Y=FMath::Clamp(XY.Y,-Edge,Edge);
     Move();
 }
 

@@ -183,7 +183,11 @@ def record(b):
     flow,depth = b.sample_current(u.Vector2D(0,0))
     assert flow.y<0 and abs(depth-sample[1]+sample[0])<.01,(flow,depth,sample)
     assert b.sample_current(u.Vector2D(1e6,0)) is None
-    assert b.sample_surface(u.Vector2D(1e6,0)) is None
+    assert b.sample_surface(u.Vector2D(1.7e6,0)) is None
+    distant = b.sample_surface(u.Vector2D(1e6,0))
+    assert bool(distant)==bool(b.mountain_triangles)
+    if distant:
+        assert distant[0]==distant[1] and b.travel_extent_metres()==16384
     assert b.read_plant(-1) is None and b.read_plant(b.plant_count()) is None
     plants = [b.read_plant(k) for k in [0,b.trees,b.trees+b.shrubs,b.plant_count()-1]]
     assert all(p.family and p.population>0 and 0<=p.vitality<=1 for p in plants)
@@ -290,8 +294,9 @@ assert record(basin)==baseline
 # Hit all four stitched strips, a high ridge and a kilometre of river.
 for x,y in [(-1243,872),(1621,143),(-392,-425),(8223,-2015),
             (10415,22416),(-5734,-22416),(22416,-12607),(-22416,8512),
-            (98612,138946),(3950,151463),(-181136,-14133)]:
-    probe = u.SystemLibrary.line_trace_single_for_objects(world,u.Vector(x,y,120000),u.Vector(x,y,-120000),
+            (98612,138946),(3950,151463),(-181136,-14133),
+            (353193,221490),(-783116,101028),(101518,-842001),(135723,781500),(-1300112,-1133704)]:
+    probe = u.SystemLibrary.line_trace_single_for_objects(world,u.Vector(x,y,650000),u.Vector(x,y,-120000),
         [u.ObjectTypeQuery.ECC_WORLD_STATIC],True,[],u.DrawDebugTrace.NONE,True)
     assert probe,(x,y)
     z = basin.sample_surface(u.Vector2D(x,y))[0]

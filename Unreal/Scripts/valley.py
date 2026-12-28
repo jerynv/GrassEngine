@@ -38,7 +38,7 @@ def execute(args):
             '-ValleySeed='+str(args.seed),'-ValleySeason='+str(SEASONS.index(args.season)),
             '-ValleyLight='+str(LIGHTS.index(args.light)),'-ValleyView='+str(args.view),f'-ResX={args.height*16//9}',f'-ResY={args.height}']
     if args.topology is not None:
-        opts.append('-ValleyRange='+str(('off','valley','full').index(args.topology)))
+        opts.append('-ValleyRange='+str(('off','valley','full','traverse').index(args.topology)))
     opts.extend([f'-ValleyCloud={CLOUDS.index(args.cloud)-1}',f'-ValleyCloudQuality={QUALITY.index(args.cloud_quality)}'])
     if args.cloud_seed is not None:
         opts.append(f'-ValleyCloudSeed={args.cloud_seed}')
@@ -143,7 +143,7 @@ if __name__=='__main__':
     cli.add_argument('--cloud-speed',type=float,help='Wind clock multiplier, from -40 to 40')
     cli.add_argument('--cloud-time',type=float,help='Weather time in seconds. Freezes wind unless --cloud-speed is set')
     cli.add_argument('--season',choices=SEASONS,default='summer')
-    cli.add_argument('--topology', choices=('off','valley','full'), help='Mountain detail, off uses the old horizon')
+    cli.add_argument('--topology', choices=('off','valley','full','traverse'), help='Mountain detail, off uses the old horizon')
     cli.add_argument('--relief', type=float, help='Mountain height multiplier, 0.35 to 1.55')
     cli.add_argument('--species',type=int,choices=range(22),help='Focus a family by its index in ValleyModel.h')
     cli.add_argument('--stage',type=int,choices=range(-1,5),default=-1,help='Select a woody growth state')
