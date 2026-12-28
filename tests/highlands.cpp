@@ -76,18 +76,23 @@ static void contacts()
 {
     using Map=StoneContacts;
     Map map;
-    Map::Pixels pixels;
+    std::array<uint8_t,Map::Side*Map::Side> pixels;
     const int width=SwardWindow::Width;
     const int last=SwardWindow::Cells-1;
     const SwardWindow::Tile tiles[]={{-1,-1,last},{0,-1,last-width+1},{-1,0,width-1},{0,0,0}};
-    assert(map.clear(last)==0);
+    map.clear(tiles[0]);
     map.add(last,{{-.001f,-.001f,100},{0,0,1},{.67f,.76f,.65f},0});
-    const uint32_t expected=(1u<<last)|(1u<<(last-width+1))|(1u<<(width-1))|1;
-    assert(map.patches[last].touches==expected);
+    SwardWindow grid;
+    for(auto t:tiles) grid.tiles[t.slot]=t;
+    Map::Regions damage{};
+    map.invalidate(last,grid,damage);
+    int changed=0;
+    for(auto r:damage) if(!r.empty()) ++changed;
+    assert(changed==4 && damage[0].width()<11 && damage[0].height()<11);
     int lo=255,hi=0;
     for(auto tile:tiles)
     {
-        map.paint(tile,pixels);
+        map.paint(tile,Map::full(),pixels.data());
         const int x=tile.i?Map::Side-1:0,y=tile.j?Map::Side-1:0;
         const int value=pixels[y*Map::Side+x];
         lo=std::min(lo,value);
@@ -97,14 +102,76 @@ static void contacts()
     assert(lo>249 && hi-lo<=1);
     // Same buffer slots one period away must not wrap a footprint onto
     // the wrong hillside. A removed stone also invalidates its neighbours.
-    map.paint({width-1,width-1,last},pixels);
+    map.paint({width-1,width-1,last},Map::full(),pixels.data());
     assert(*std::max_element(pixels.begin(),pixels.end())==0);
-    assert(map.clear(last)==expected);
+    map.clear(tiles[0]);
     for(auto tile:tiles)
     {
-        map.paint(tile,pixels);
+        map.paint(tile,Map::full(),pixels.data());
         assert(*std::max_element(pixels.begin(),pixels.end())==0);
     }
+}
+
+// Replay an entire walk. Apply only the rectangular uploads to a simulated
+// texture and compare every texel to a fresh raster after each cell change.
+static void movingShadows(const World& w,const Fell::Shape& hill,uint32_t seed)
+{
+    using Map=StoneContacts;
+    using Grid=SwardWindow;
+    using Pixels=std::array<uint8_t,Map::Side*Map::Side>;
+    Map map;
+    Grid grid;
+    std::vector<Pixels> cache(Grid::Cells);
+    Pixels update,reference;
+    int64_t bytes=0,whole=0;
+    int steps=0;
+    auto move=[&](float x,float y)
+    {
+        map.follow(x,y);
+        const float gap=length(x-map.centerX,y-map.centerY);
+        assert(gap+Grid::FadeEnd*std::sqrt(.70f)<std::sqrt(.12f)*Map::Metres);
+        std::vector<Grid::Tile> entering;
+        grid.move(x,y,[&](auto t){ entering.push_back(t); });
+        if(entering.empty()) return;
+        Map::Regions dirty{};
+        for(auto t:entering)
+        {
+            map.invalidate(t.slot,grid,dirty);
+            map.clear(t);
+            plantTile(t,seed,&hill,64,
+                [&](float u,float v,Site& s){ s=w.site(u,v,SurfaceNormal::Geometric);return true; },
+                [](const Clump&){},[&](const Fragment& f){ map.add(t.slot,f); });
+            map.invalidate(t.slot,grid,dirty);
+        }
+        ++steps;
+        for(auto t:grid.tiles)
+        {
+            const auto box=dirty[t.slot];
+            if(!box.empty())
+            {
+                assert(box.x0>=0 && box.x1<=Map::Side && box.y0>=0 && box.y1<=Map::Side);
+                map.paint(t,box,update.data());
+                for(int row=0;row<box.height();++row)
+                    std::copy_n(update.data()+row*box.width(),box.width(),
+                                cache[t.slot].data()+(box.y0+row)*Map::Side+box.x0);
+                bytes+=box.width()*box.height();
+                whole+=update.size();
+            }
+            map.paint(t,Map::full(),reference.data());
+            assert(cache[t.slot]==reference);
+        }
+    };
+    for(int frame=0;frame<=1200;++frame)
+    {
+        const float x=21.f+774.f*frame/1200;
+        move(x,hill.pathY(x));
+    }
+    assert(steps>200 && bytes*2<whole);
+    std::printf("stone contacts %u | %d changes, %lld bytes vs %lld for whole tiles\n",
+                seed,steps,(long long)bytes,(long long)whole);
+    // Cross the origin, jump a texture period, then return over old footprints.
+    for(float x:{-159.5f,-.1f,.1f,3.99f,4.01f,27.99f,28.01f,160.1f,.1f,-159.5f})
+        move(x,-.5f*x);
 }
 
 static void ledges()
@@ -213,6 +280,7 @@ static void basin(uint32_t seed)
             }
         }
     Fell::groves(w,hill);
+    if(seed==1337 || seed==0xffffffffu) movingShadows(w,hill,seed);
     size_t woody=0;
     for(const auto& p:w.plants)
     {

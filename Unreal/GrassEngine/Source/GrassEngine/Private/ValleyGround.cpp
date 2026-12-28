@@ -21,25 +21,30 @@ struct FValleyWindow
     Valley::StoneContacts Shade;
     bool bContacts=false;
 
-    void Upload(UTexture2D& Texture,uint32 Dirty) const
+    void Upload(UTexture2D& Texture,const Valley::StoneContacts::Regions& Dirty) const
     {
         using Map=Valley::StoneContacts;
         using Grid=Valley::SwardWindow;
         struct FPatch
         {
             FUpdateTextureRegion2D Region;
-            Map::Pixels Data;
-            explicit FPatch(int Slot)
-                : Region((Slot%Grid::Width)*Map::Side,(Slot/Grid::Width)*Map::Side,0,0,Map::Side,Map::Side) {}
+            TArray<uint8> Data;
+            FPatch(int Slot,Map::Rect Box)
+                : Region((Slot%Grid::Width)*Map::Side+Box.x0,(Slot/Grid::Width)*Map::Side+Box.y0,
+                         0,0,Box.width(),Box.height())
+            {
+                Data.SetNumUninitialized(Box.width()*Box.height());
+            }
         };
-        // The render thread owns each 64 KiB patch until the copy ends.
-        // The next frame can immediately repopulate the same world cell.
+        // The render thread keeps the exact rows it needs until the copy
+        // ends. The next frame can immediately repopulate the same cell.
         for(const auto& Tile:Layout.tiles)
         {
-            if(!(Dirty&(1u<<Tile.slot))) continue;
-            auto Patch=MakeShared<FPatch,ESPMode::ThreadSafe>(Tile.slot);
-            Shade.paint(Tile,Patch->Data);
-            Texture.UpdateTextureRegions(0,1,&Patch->Region,Map::Side,1,Patch->Data.data(),
+            const auto& Box=Dirty[Tile.slot];
+            if(Box.empty()) continue;
+            auto Patch=MakeShared<FPatch,ESPMode::ThreadSafe>(Tile.slot,Box);
+            Shade.paint(Tile,Box,Patch->Data.GetData());
+            Texture.UpdateTextureRegions(0,1,&Patch->Region,Box.width(),1,Patch->Data.GetData(),
                 [Patch](uint8*,const FUpdateTextureRegion2D*){});
         }
     }
@@ -212,14 +217,26 @@ void ARiverValley::UpdateGroundCover(FVector2D LocalXY)
         Window->Outer=FLayout();
         for(auto& Tile:Tussocks) if(Tile) Tile->ClearInstances();
     }
-    if(Entering.IsEmpty())return;
+    auto* Shade=bStoneContactShadows && StoneShade && StoneShade->GetResource()?&Window->Shade:nullptr;
+    const bool Bind=Shade && !Shade->positioned;
+    const bool Recenter=Shade && Shade->follow(LocalXY.X*.01,LocalXY.Y*.01);
+    if(Entering.IsEmpty() && !Recenter) return;
     const float Scale=GetActorTransform().GetScale3D().GetAbsMin();
     const float Far=FMath::Min(CullDistance,100*FLayout::FadeEnd*Scale/
         FMath::Max(1.f,GetCachedScalabilityCVars().ViewDistanceScale));
-    auto* Shade=bStoneContactShadows && StoneShade && StoneShade->GetResource()?&Window->Shade:nullptr;
-    uint32 Dirty=0;
+    if(Recenter)
+    {
+        const float Reach=Far*.01f*GetCachedScalabilityCVars().ViewDistanceScale;
+        SetStoneShade(LocalXY*.01f,Reach,Bind);
+    }
+    if(Entering.IsEmpty()) return;
+    Valley::StoneContacts::Regions Dirty{};
     if(Shade)
-        for(int I=0;I<Inner;++I) Dirty|=Shade->clear(Entering[I].slot);
+        for(int I=0;I<Inner;++I)
+        {
+            Shade->invalidate(Entering[I].slot,Window->Layout,Dirty);
+            Shade->clear(Entering[I]);
+        }
     const float Edge=Basin->axis.back();
     const auto* Ground=RangeGround.Get();
     const Valley::Fell::Shape Habitat(Basin->river,MountainHeightScale);
@@ -305,10 +322,8 @@ void ARiverValley::UpdateGroundCover(FVector2D LocalXY)
     });
     if(Shade && Inner)
     {
-        for(int I=0;I<Inner;++I) Dirty|=Shade->patches[Entering[I].slot].touches;
+        for(int I=0;I<Inner;++I) Shade->invalidate(Entering[I].slot,Window->Layout,Dirty);
         Window->Upload(*StoneShade,Dirty);
-        const float Reach=Far*.01f*GetCachedScalabilityCVars().ViewDistanceScale;
-        SetStoneShade(LocalXY*.01f,Reach,First);
     }
     auto Configure=[this](UHierarchicalInstancedStaticMeshComponent* Part)
     {
