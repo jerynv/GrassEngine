@@ -49,6 +49,9 @@ def build(root, output=DIST):
     apps = list(archive.glob('*/Meadow.app'))
     if len(apps)!=1:
         raise RuntimeError(f'No unique Meadow app in {archive}')
+    credit = PLUGIN/'CloudLab-LICENSE.txt'
+    if not any(path.read_bytes()==credit.read_bytes() for path in apps[0].rglob(credit.name)):
+        raise RuntimeError('The staged game is missing the Cloud Lab notice.')
     output.mkdir(exist_ok=True,parents=True)
     subprocess.run(['codesign','--verify','--deep','--strict',apps[0]],check=True)
     shutil.copytree(apps[0],destination,symlinks=True)

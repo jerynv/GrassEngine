@@ -7,5 +7,6 @@ public class GrassCloudShaders : ModuleRules
         PCHUsage = PCHUsageMode.NoPCHs;
         PublicDependencyModuleNames.Add("Core");
         PrivateDependencyModuleNames.AddRange(new[] { "Projects", "RenderCore", "RHI" });
+        RuntimeDependencies.Add("$(PluginDir)/CloudLab-LICENSE.txt", StagedFileType.NonUFS);
     }
 }
