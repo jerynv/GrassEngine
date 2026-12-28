@@ -91,13 +91,15 @@ if (blanket) uv.xz=1-abs(2*frac(.5*uv.xz)-1);
 float2 field=CloudField.SampleLevel(CloudFieldSampler,uv,0).rg;
 if(ShadowCm>0) return float4(field.g,-2,0,0);
 
-// Refine the shell here, before the native marcher evaluates the scattering
-// graph. Each bound covers the largest possible positive erosion ripple.
+// A filtered noise sample is a convex combination of texels. The largest
+// positive ripples over the baked tile are .09749, .04223 and .02488.
+// Leave room for filter rounding and reject air before the next lookup.
 float sdf=field.r-.5;
 float wear=strength*Optics.y;
-float bound=Optics.z>1.5?.25:Optics.z>.5?.208:.158;
-if(sdf<=-.018-wear*bound) return 0;
-if (sdf<.38)
+float last=Optics.z>1.5?.027:0;
+float tail=Optics.z>.5?.045+last:0;
+if(sdf<=-.018-wear*(.102+tail)) return 0;
+if (sdf<.38 && wear>0)
 {
     float3 scroll=Seconds*float3(-.0031,-.0018,.00048);
     float3 pos=(uv-.5)*Span+origin;
@@ -111,10 +113,12 @@ if (sdf<.38)
     float ripple=.207*(dot(a.gba,weights)-.485)+.101*(a.r-.5);
     if(Optics.z>.5)
     {
+        if(sdf+wear*(ripple+tail)<=-.018) return 0;
         float4 b=Cells.SampleLevel(CellsSampler,pos*3.84+.047*(a.brg-.5)+scroll*1.72+NoiseOrigin,0);
         ripple+=.096*(dot(b.gba,weights)-.485);
         if(Optics.z>1.5)
         {
+            if(sdf+wear*(ripple+last)<=-.018) return 0;
             float4 c=Cells.SampleLevel(CellsSampler,pos*9.5+.052*(b.rab-.5)+scroll*2.96+NoiseOrigin,0);
             ripple+=.052*(dot(c.gba,weights)-.485)+.029*(c.r-.5);
         }

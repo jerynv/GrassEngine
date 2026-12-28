@@ -32,6 +32,9 @@ float3 AdvectCloud(float3 p, float height, float wall)
     return lerp(q, p, smoothstep(.396, .499, wall));
 }
 
+// Each filtered tap is bounded by the extrema of the baked tile. The three
+// ranges, including rounding, are [-.110, .102], [-.044, .045] and
+// [-.030, .027]. Stop once the remaining taps cannot change CloudDensity.
 float CloudEdge(float3 p, float d, bool fine)
 {
     float3 scroll = _CloudCenter.w * float3(-.0031, -.0018, .00048);
@@ -41,10 +44,18 @@ float CloudEdge(float3 p, float d, bool fine)
         p *= float3(.082, 1.73, .62);
     }
     float4 a = CloudNoise(p * 1.48 + scroll);
+    float wear = _CloudFlow.w * CloudDetail();
+    float ripple = .207 * Cell(a) + .101 * (a.r - .5);
+    float mid = d + wear * ripple;
+    if (mid <= -.018 - wear * (fine ? .072 : .045)) return -.018;
+    if (mid >= .181 + wear * (fine ? .074 : .044)) return .181;
     float4 b = CloudNoise(p * 3.84 + .047 * (a.brg - .5) + scroll * 1.72);
-    float ripple = .207 * Cell(a) + .101 * (a.r - .5) + .096 * Cell(b);
+    ripple += .096 * Cell(b);
     if (fine)
     {
+        mid = d + wear * ripple;
+        if (mid <= -.018 - wear * .027) return -.018;
+        if (mid >= .181 + wear * .030) return .181;
         float4 c = CloudNoise(p * 9.5 + .052 * (b.rab - .5) + scroll * 2.96);
         ripple += .052 * Cell(c) + .029 * (c.r - .5);
     }
@@ -62,7 +73,8 @@ float3 CloudScatter(float3 p, float3 uv, float k, float mu, float phase)
     float3 sun = _CloudSun.xyz;
     float3 dir = sun / _CloudSpan.xyz;
     float d = FieldAt(uv + .035 * dir, 0).r - .5;
-    if (abs(d) < .28) d = CloudEdge(p + .035 * sun, d, false);
+    float wear = _CloudFlow.w * CloudDetail();
+    if (d > -.018 - .147 * wear && d < .181 + .154 * wear) d = CloudEdge(p + .035 * sun, d, false);
     float k2 = FieldAt(uv + .128 * dir, 0).g;
     float4 cache = LightAt(uv + .205 * dir, 0);
     // Resolve the first 205 m against eroded edges. The remaining optical
@@ -105,7 +117,8 @@ float4 TraceFormation(float3 eye, float3 rd, float jitter)
     float phase = .22 + .335 * CloudPhase(mu, .64) + .043 * CloudPhase(mu, .89) + .13 * CloudPhase(mu, -.28);
     float t = bounds.x, transmittance = 1, distanceSum = 0;
     float3 sum = 0;
-    float skirt = .15 * CloudDetail() * min(1.48, _CloudFlow.w * .74) + .016;
+    float wear = _CloudFlow.w * CloudDetail();
+    float skirt = .174 * wear + .018;
     [loop]
     for (int i = 0; i < 384; i++)
     {
@@ -126,7 +139,7 @@ float4 TraceFormation(float3 eye, float3 rd, float jitter)
             t += ds;
             continue;
         }
-        if (d < .39) d = CloudEdge(p, d, true);
+        if (d < .181 + .184 * wear) d = CloudEdge(p, d, true);
         float k = CloudDensity(d);
         if (k > .0002)
         {

@@ -10,13 +10,13 @@ if(uv.x<0)
 float kind=Band.z, center=Band.y;
 float3 p=(uv-.5)*Span+float3(0,center,0);
 float sdf=SampleData.x-.018;
+float k=smoothstep(-.018,.181,sdf);
+if(k<=.0002) return 0;
 float extinction=Optics.x;
 float3 toSun=LocalSun/Span;
 float nearSdf=CloudField.SampleLevel(CloudFieldSampler,uv+.035*toSun,0).r-.5;
 float coarse=CloudField.SampleLevel(CloudFieldSampler,uv,0).r-.5;
 nearSdf+=.46*(sdf-coarse);
-float k=smoothstep(-.018,.181,sdf);
-if(k<=.0002) return 0;
 float4 aperture=CloudLight.SampleLevel(CloudLightSampler,uv,0);
 float k1=smoothstep(-.018,.181,nearSdf);
 float k2=CloudField.SampleLevel(CloudFieldSampler,uv+.128*toSun,0).g;
