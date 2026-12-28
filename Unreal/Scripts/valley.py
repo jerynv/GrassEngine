@@ -14,7 +14,8 @@ ROOT = DEMO/'Saved/ValleyCapture'
 STILLS = ('bank','confluence','ridge','watershed','oak','willow','fir','hazel','snag',
           'spring','autumn','winter','ridge-autumn','ridge-winter','lower','morning','evening','mist')
 LIGHTS = ('seeded','day','morning','evening','mist')
-MOVIES={'film': (7*108,'RiverValley.mp4'), 'journey': (12*108,'EightHabitats.mp4')}
+MOVIES={'film': (7*108,'RiverValley.mp4'), 'journey': (12*108,'EightHabitats.mp4'),
+        'summits': (5*108,'Mountains.mp4')}
 SEASONS = ('spring','summer','autumn','winter')
 
 
@@ -32,6 +33,10 @@ def execute(args):
     opts = ['/Game/RiverValley','-game','-windowed','-NoSplash','-NoSound','-NoSourceControl',
             '-ValleySeed='+str(args.seed),'-ValleySeason='+str(SEASONS.index(args.season)),
             '-ValleyLight='+str(LIGHTS.index(args.light)),'-ValleyView='+str(args.view),f'-ResX={args.height*16//9}',f'-ResY={args.height}']
+    if args.topology is not None:
+        opts.append('-ValleyRange='+str(('off','valley','full').index(args.topology)))
+    if args.relief is not None:
+        opts.append('-ValleyRelief='+str(args.relief))
     if args.startup:
         opts.pop(0)  # exercise the actual default map
     if args.motion is not None:
@@ -60,7 +65,7 @@ def execute(args):
         raise RuntimeError(f'Unexpected rendering configuration for the Meadow sample in {log}')
     if action=='stress' and 'Valley stress complete: 96 shadow inputs and 192 batch switches' not in report:
         raise RuntimeError(f'Incomplete shadow and visibility stress run in {log}')
-    artifacts = dict(stress=[],look=['view.png'],bench=['frames.csv'],walk=[name+'.png' for name in
+    artifacts = dict(stress=[],look=['view.png'],bench=['frames.csv'],ranges=['frames.csv'],walk=[name+'.png' for name in
                      ('controls','guide','entry','reseeded')],stills=[name+'.png' for name in STILLS],
                      atlas=[f'plant-{i:02}.png' for i in range(22)]+[f'state-{i}.png' for i in range(5)],
                      **{mode:[f'{mode}-{i:04d}.png' for i in range(frames)] for mode,(frames,_) in MOVIES.items()})
@@ -90,10 +95,13 @@ def execute(args):
         if not args.keep_frames:
             for name in artifacts[action]:
                 (directory/name).unlink()
-    if action=='bench':
-        stats = summarize(dest/'frames.csv', ('terrain','valley','lean'))
+    if action in ('bench','ranges'):
+        variants = ('terrain','valley','lean') if action=='bench' else ('original','valley','full')
+        stats = summarize(dest/'frames.csv', variants)
         assert stats['resolution']==[args.height*16//9,args.height]
         stats.update(seed=args.seed,season=args.season,light=args.light)
+        if action=='ranges':
+            stats.update(view=args.view,relief=args.relief or 1.0)
         (dest/'summary.json').write_text(json.dumps(stats,indent=2)+'\n')
         for name,value in stats['variants'].items():
             print(name,value['pooled'])
@@ -102,34 +110,43 @@ def execute(args):
 
 if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('action',choices=('play','stills','bench','walk','film','look','atlas','journey','stress'),nargs='?',default='play')
+    cli.add_argument('action',choices=('play','stills','bench','walk','film','look','atlas','journey','stress','ranges','summits'),nargs='?',default='play')
     cli.add_argument('--app',action='store_true',help='Use the signed macOS app')
     cli.add_argument('--startup',action='store_true',help='Use the configured startup map')
     cli.add_argument('--distribution',type=Path,default=DIST)
     cli.add_argument('--height',type=int,default=900,choices=(540,720,810,900,1080,1440,2160))
     cli.add_argument('--seed',type=int,default=1337)
-    cli.add_argument('--view',type=int,default=1,choices=range(10))
+    cli.add_argument('--view',type=int,choices=range(13),help='10 riverbank, 11 overlook, 12 telephoto')
     cli.add_argument('--motion',type=float,help='Position along a single camera move in look mode, from 0 to 1')
     cli.add_argument('--light',choices=LIGHTS,default='seeded')
     cli.add_argument('--season',choices=SEASONS,default='summer')
+    cli.add_argument('--topology', choices=('off','valley','full'), help='Mountain detail, off uses the old horizon')
+    cli.add_argument('--relief', type=float, help='Mountain height multiplier, 0.35 to 1.55')
     cli.add_argument('--species',type=int,choices=range(22),help='Focus a family by its index in ValleyModel.h')
     cli.add_argument('--stage',type=int,choices=range(-1,5),default=-1,help='Select a woody growth state')
     cli.add_argument('--keep-frames',action='store_true',help='Keep all original movie PNGs after encoding')
     cli.add_argument('--label',help='Subdirectory name under Saved/ValleyCapture')
     args=cli.parse_args()
+    if args.view is None:
+        args.view = 11 if args.action=='ranges' else 10 if args.action=='play' else 1
+    if args.action=='ranges' and (args.view not in (10,11,12) or args.topology is not None):
+        cli.error('ranges cycles through all three topologies at view 10, 11 or 12')
+    if args.relief is not None and not .35<=args.relief<=1.55:
+        cli.error('Mountain height must be between 0.35 and 1.55')
     if not -2147483648<=args.seed<=2147483647:
         cli.error('Seed must be a signed 32-bit integer')
     if args.label and (Path(args.label).name!=args.label or args.label in ('.','..')):
         cli.error('Use a simple folder name for --label')
     if args.motion is not None and (args.action!='look' or args.species is not None
-            or args.view not in (0,1,2,3,9) or not 0<=args.motion<=1):
-        cli.error('Use --motion 0..1 for a single look at view 0, 1, 2, 3 or 9')
+            or args.view not in (0,1,2,3,9,10,11,12) or not 0<=args.motion<=1):
+        cli.error('Use --motion 0..1 for a single look at views 0–3 or 9–12')
     if args.action=='atlas' and args.season!='summer':
         cli.error('The complete plant atlas requires summer flowering')
-    if args.action=='walk' and (args.seed!=1337 or args.season!='summer' or args.view!=1 or args.light!='seeded'):
+    if args.action=='walk' and (args.seed!=1337 or args.season!='summer' or args.view!=1 or args.light!='seeded'
+            or args.topology not in (None,'valley') or args.relief not in (None,1.0)):
         cli.error('The control fixture starts on the summer riverbank of seed 1337')
-    if args.action=='journey' and (args.seed!=1337 or args.season!='summer' or args.view!=1 or args.light!='seeded'):
-        cli.error('The habitat tour supplies its own seeds, seasons, viewpoints and lights')
+    if args.action in ('journey','summits') and (args.seed!=1337 or args.season!='summer' or args.view!=1 or args.light!='seeded'):
+        cli.error('These tours supply their own seeds, seasons, viewpoints and lights')
     if args.action!='look' and args.action!='play' and args.species is not None:
         cli.error('Use look or play to select a single specimen')
     if args.stage!=-1 and args.species is None:

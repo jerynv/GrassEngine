@@ -2,6 +2,8 @@
 #include "FloraModel.h"
 #include "Minerals.h"
 #include "GrassTile.h"
+#include "CragTile.h"
+#include "PineTile.h"
 #include "Async/ParallelFor.h"
 #include "ValleyModel.h"
 #include "HerbModel.h"
@@ -120,13 +122,12 @@ struct FBuilder
 };
 }
 
-UTexture2D* UGrassAssetBuilder::BakeGrassTile()
+static UTexture2D* BakeMasks(const TCHAR* Name,int Size,void (*Bake)(uint8*))
 {
-    UTexture2D* Tex=SpecimenAssets::Asset<UTexture2D>(TEXT("T_GrassBed"));
-    constexpr int Size=GrassTile::Size;
+    UTexture2D* Tex=SpecimenAssets::Asset<UTexture2D>(Name);
     TArray<uint8> Pixels;
     Pixels.SetNumUninitialized(Size*Size*4);
-    GrassTile::bake(Pixels.GetData());
+    Bake(Pixels.GetData());
     Tex->Source.Init(Size,Size,1,1,TSF_BGRA8,Pixels.GetData());
     Tex->SRGB=false;
     Tex->CompressionSettings=TC_Masks;
@@ -134,6 +135,21 @@ UTexture2D* UGrassAssetBuilder::BakeGrassTile()
     Tex->PostEditChange();
     Tex->MarkPackageDirty();
     return Tex;
+}
+
+UTexture2D* UGrassAssetBuilder::BakeGrassTile()
+{
+    return BakeMasks(TEXT("T_GrassBed"),GrassTile::Size,GrassTile::bake);
+}
+
+UTexture2D* UGrassAssetBuilder::BakeCragTile()
+{
+    return BakeMasks(TEXT("T_Crag"),CragTile::Size,CragTile::bake);
+}
+
+UTexture2D* UGrassAssetBuilder::BakePineTile()
+{
+    return BakeMasks(TEXT("T_Pines"),PineTile::Size,PineTile::bake);
 }
 
 UTexture2D* UGrassAssetBuilder::BakeMinerals()

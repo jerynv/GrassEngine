@@ -11,6 +11,40 @@ float wet=Bank.y;
 float season=saturate(Year-2);
 float fall=saturate(1-abs(Year-2));
 float frost=saturate(1-Year);
+// Beyond the planted square, Cover.y holds subpixel forest cover instead
+// of litter. Use the same stand field as the layered crowns on the skyline.
+float upland=saturate(Ranges)*smoothstep(174,278,max(abs(p.x),abs(p.y)));
+float3 hill=0;
+float grit=0;
+[branch] if (upland>0)
+{
+    float layer=Slope.y+.18*p.x-.27*p.y+.92*patch.b+11*rock.b;
+    float4 fissure=Texture2DSample(Crag,CragSampler,float2(.63*p.x+.81*p.y,-layer)*.0034);
+    float4 talus=Texture2DSample(Crag,CragSampler,float2(p.x-.49*p.y,p.y+.43*p.x)*.0063);
+    float bedding=Slope.y+.115*p.y-.09*p.x+6.1*(talus.a-.5)+13*rock.b;
+    float4 beds=Texture2DSample(Crag,CragSampler,float2(p.x*.83-p.y*.59,-bedding)*.011);
+    float mask=smoothstep(.08,.67,Cover.y+.47*(patch.b-.5)+.23*(sand.g-.5)+.36*(fissure.a-.5));
+    float3 fir=lerp(float3(.012,.031,.025),float3(.079,.119,.048),rock.b);
+    float3 hay=lerp(float3(.061,.078,.035),float3(.203,.177,.082),patch.b);
+    float3 brush=lerp(hay,fir,mask)*(.31+.72*patch.b+.44*pebble.g);
+    float3 shale=lerp(float3(.038,.041,.043),float3(.238,.191,.133),patch.b);
+    shale=lerp(shale,float3(.29,.108,.049)*(.64+.76*rock.b),saturate(Ranges-1));
+    float ledge=smoothstep(.38,.66,.55*beds.a+.26*beds.r+.19*fissure.a);
+    float sandstone=saturate(Ranges-1);
+    shale*=lerp(float3(.72,.56,.49),float3(1.22,1.18,1.07),ledge);
+    shale*=.42+1.12*fissure.a-.52*fissure.b+.47*(fissure.g-.5)+.31*(beds.r-.5);
+    brush*=.35+.89*talus.a+.5*talus.r;
+    brush=lerp(brush,shale,.75*sandstone*(1-mask));
+    float escarpment=1-smoothstep(.59,.91,Slope.x+.18*(rock.b-.5)+.19*(fissure.r-.5));
+    float beach=smoothstep(.12,2.8,Bank.x+.8*(pebble.g-.5));
+    hill=lerp(shale,brush,beach*(1-escarpment));
+    float forestFloor=smoothstep(.07,.4,Cover.y+.66*(talus.a-.5)+.24*(beds.r-.5));
+    hill*=lerp(float3(1,1,1),float3(.39,.48,.46),max(mask*.72,forestFloor));
+    float drift=season*smoothstep(.34,.92,Slope.x+.27*(patch.b-.5))*beach;
+    hill=lerp(hill,float3(.5,.601,.69)*(.66+.41*patch.b),drift*(1-.64*mask));
+    grit=lerp(8.1*talus.r+3.6*rock.b,19.1*fissure.a-12.5*fissure.b+7*beds.a,escarpment);
+    [branch] if (upland>=1) return float4(hill,grit);
+}
 float3 grass=lerp(float3(.157,.155,.043),float3(.051,.104,.023),saturate(.43*patch.b+wet*.93-.19));
 grass=lerp(grass,float3(.214,.147,.043),fall*(.46+.28*patch.b));
 grass*=float3(1,1+.21*frost,1);
@@ -75,4 +109,4 @@ float effective=lerp(leaf,stems,snow);
 float3 bladeColor=lerp(mixBlade,dryBlade,snow);
 c=lerp(c,bladeColor,field*effective);
 float micro=lerp((pebble.r+.31*pebble.a)*1.48,sand.a*.41+.18*pebble.r,edge);
-return float4(c*light,micro+field*(bed.a*3.4+bed.r*.73));
+return lerp(float4(c*light,micro+field*(bed.a*3.4+bed.r*.73)),float4(hill,grit),upland);

@@ -3,6 +3,7 @@
 // All distances in this file are metres. +Y points upstream. No engine RNG, physics
 // queries or frame time enter the layout. Everything is local to the owning field.
 #include "GrassModel.h"
+#include "ValleyGrid.h"
 #include <array>
 #include <vector>
 
@@ -331,12 +332,14 @@ struct World
     std::array<int,FamilyCount> count{};
     std::array<int,StageCount> ages{};
     int n=0,mid=0;
+    bool compactStrips=false;
     static constexpr int Core=152;
     static constexpr float CoreStep=.5f;
 
     void prepare(uint32_t key)
     {
         river=Course(key);
+        compactStrips=false;
         plants.clear();
         count.fill(0); ages.fill(0);
         std::vector<float> distances;
@@ -472,11 +475,42 @@ struct World
     }
     Site site(float x,float y) const
     {
-        const int i=index(x),j=index(y);
-        const float u=sat((x-axis[i])/(axis[i+1]-axis[i]));
-        const float v=sat((y-axis[j])/(axis[j+1]-axis[j]));
-        const int a=n*j+i, b=a+(u>v?1:n), c=a+1+n;
-        const float wa=1-std::max(u,v),wb=std::abs(u-v),wc=std::min(u,v);
+        int i=index(x),j=index(y);
+        int sx=1,sy=1;
+        if(compactStrips)
+        {
+            if(j<mid-Grid::Span || j>=mid+Grid::Span) sx=Grid::stride(i-mid);
+            if(i<mid-Grid::Span || i>=mid+Grid::Span) sy=Grid::stride(j-mid);
+            if(sx>1) i-=(i-mid+Grid::Span)%sx;
+            if(sy>1) j-=(j-mid+Grid::Span)%sy;
+        }
+        const float u=sat((x-axis[i])/(axis[i+sx]-axis[i]));
+        const float v=sat((y-axis[j])/(axis[j+sy]-axis[j]));
+        int a=n*j+i,b=a+(u>v?sx:sy*n),c=a+sx+sy*n;
+        float wa=1-std::max(u,v),wb=std::abs(u-v),wc=std::min(u,v);
+        // Intersect the ray from the intact corner to the fine edge, then
+        // give the edge's two bracketing vertices its barycentric weight.
+        auto split=[&](int& l,int& r,float& wl,float& wr,int start,int step,int spans)
+        {
+            const float weight=wl+wr;
+            if(weight<=0) return;
+            const float at=mix(axis[start],axis[start+spans],wr/weight);
+            const int lo=std::clamp(index(at),start,start+spans-1);
+            l+=(lo-start)*step;
+            r=l+step;
+            wr=weight*sat((at-axis[lo])/(axis[lo+1]-axis[lo]));
+            wl=weight-wr;
+        };
+        if(sx>1)
+        {
+            if(j==mid+Grid::Span && u>v) split(a,b,wa,wb,i,1,sx);
+            if(j+1==mid-Grid::Span && u<=v) split(b,c,wb,wc,i,1,sx);
+        }
+        if(sy>1)
+        {
+            if(i==mid+Grid::Span && u<=v) split(a,b,wa,wb,j,n,sy);
+            if(i+1==mid-Grid::Span && u>v) split(b,c,wb,wc,j,n,sy);
+        }
         const Cell& t=terrain[a]; const Cell& p=terrain[b]; const Cell& q=terrain[c];
         auto blend=[&](float Cell::*member) { return wa*t.*member+wb*p.*member+wc*q.*member; };
         return {blend(&Cell::land),blend(&Cell::water),blend(&Cell::bank),blend(&Cell::wet),

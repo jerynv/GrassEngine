@@ -27,10 +27,10 @@
 class FValleyCapture
 {
 public:
-    enum EMode { Stills, Film, Walk, Bench, Look, Atlas, Journey, Stress };
+    enum EMode { Stills, Film, Walk, Bench, Look, Atlas, Journey, Stress, Ranges, Summits };
     EMode Mode;
     int Frame=0,Stage=0,Seed=0,Count=0;
-    float Land=0;
+    float Land=0,Summit=0;
     double Last=0;
     FVector2D Start;
     FString Directory,Rows;
@@ -122,12 +122,15 @@ public:
     void Movie(AValleyWalker& P)
     {
         if(FScreenshotRequest::IsScreenshotRequested()) return;
-        if(Stage==(Mode==Journey?AValleyWalker::JourneyLength:AValleyWalker::TourLength)) { End(); return; }
+        const int Cuts=Mode==Summits?AValleyWalker::SummitLength:
+                       Mode==Journey?AValleyWalker::JourneyLength:AValleyWalker::TourLength;
+        if(Stage==Cuts) { End(); return; }
         const int Settle=Stage?39:103;
         constexpr int Frames=108;
         const float T=FMath::Max(Frame-Settle,0)/float(Frames-1);
-        P.TourView(Stage,T,Mode==Journey);
-        if(Frame>=Settle) Shot(FString::Printf(TEXT("%s-%04d"),Mode==Journey?TEXT("journey"):TEXT("film"),
+        P.TourView(Stage,T,Mode==Summits?EValleyRoute::Peaks:
+                   Mode==Journey?EValleyRoute::Habitats:EValleyRoute::River);
+        if(Frame>=Settle) Shot(FString::Printf(TEXT("%s-%04d"),Mode==Summits?TEXT("summits"):Mode==Journey?TEXT("journey"):TEXT("film"),
                                                 Stage*Frames+Frame-Settle));
         if(++Frame==Settle+Frames) { ++Stage; Frame=0; }
     }
@@ -207,10 +210,32 @@ public:
         }
         constexpr int Finish=595+28*Valley::RegionCount;
         Key(EKeys::U,Finish);
-        if(I==Finish+28 && (P.TourTime<=0 || !P.bJourney || F.Seed!=1337 || F.Season!=EValleySeason::Summer))
+        if(I==Finish+28 && (P.TourTime<=0 || P.Route!=EValleyRoute::Habitats || F.Seed!=1337 || F.Season!=EValleySeason::Summer))
         { End(false); return; }
         Key(EKeys::U,Finish+32);
-        if(I==Finish+47) End(P.TourTime<0 && P.LightMode==0);
+        for(int K=0;K<4;++K)
+        {
+            const int First=Finish+49+K*12;
+            Key(EKeys::O,First);
+            if(I==First+8 && (P.View!=10+K%3 || P.Focus>=0 || P.bMap || P.Elevation<=0 ||
+               F.MountainTriangles<=0 || F.HighestSummitMetres<=1000.f))
+            { End(false); return; }
+        }
+        if(I==Finish+98 && (P.TourTime>=0 || P.LightMode!=0)) { End(false); return; }
+        Key(EKeys::I,Finish+100);
+        if(I==Finish+113 && (P.TourTime<=0 || P.Route!=EValleyRoute::Peaks || P.View!=10 || P.AppliedLight!=1))
+        { End(false); return; }
+        Key(EKeys::I,Finish+117);
+        if(I==Finish+126)
+        {
+            if(P.TourTime>=0) { End(false); return; }
+            Summit=F.HighestSummitMetres;
+        }
+        Key(EKeys::Equals,Finish+130);
+        if(I==Finish+141 && (F.HighestSummitMetres<=Summit || F.GetPatchCount()!=Count))
+        { End(false); return; }
+        Key(EKeys::Hyphen,Finish+145);
+        if(I==Finish+158) End(FMath::IsNearlyEqual(Summit,F.HighestSummitMetres,.01f) && F.GetPatchCount()==Count);
     }
 
     static void Treatment(AValleyWalker& P,int V)
@@ -270,7 +295,23 @@ public:
         constexpr int Rounds[]={0,2,1,1,0,2,2,1,0};
         constexpr int Warm=80, N=360;
         const int V=Rounds[Stage];
-        if(!Frame) Treatment(P,V);
+        const bool Mountains=Mode==Ranges;
+        const TCHAR* Names[]={TEXT("original"),TEXT("valley"),TEXT("full")};
+        if(!Frame)
+        {
+            if(Mountains)
+            {
+                auto& F=*P.Field.Get();
+                F.MountainDetail=EMountainDetail(V);
+                F.Rebuild();
+                if(F.GetPatchCount()!=Count || F.Seed!=Seed ||
+                   (V==0?F.MountainTriangles!=0:V==1?F.MountainTriangles<=0 || F.MountainTriangles>=500000:
+                    F.MountainTriangles<1048576))
+                { End(false); return; }
+                P.Place(P.View);
+            }
+            else Treatment(P,V);
+        }
         const double Now=FPlatformTime::Seconds();
         if(Frame>=Warm)
         {
@@ -278,10 +319,10 @@ public:
             const auto ToMs=[](uint32 Cycles){return FPlatformTime::ToSeconds(Cycles)*1000.;};
             const FIntPoint Size=P.GetWorld()->GetGameViewport()->Viewport->GetSizeXY();
             Rows+=FString::Printf(TEXT("%d,%s,%d,%d,%d,%.5f,%.5f,%.5f,%.5f,%d,%d\n"),
-                Stage/3+1,V==0?TEXT("terrain"):V==1?TEXT("valley"):TEXT("lean"),I,Size.X,Size.Y,
+                Stage/3+1,Mountains?Names[V]:V==0?TEXT("terrain"):V==1?TEXT("valley"):TEXT("lean"),I,Size.X,Size.Y,
                 (Now-Last)*1000,ToMs(GGameThreadTime),ToMs(GRenderThreadTime),ToMs(RHIGetGPUFrameCycles()),
                 GNumDrawCallsRHI[0],GNumPrimitivesDrawnRHI[0]);
-            P.Place(1,float(I+1)/N);
+            P.Place(Mountains?P.View:1,float(I+1)/N);
         }
         Last=Now;
         if(++Frame==Warm+N)
@@ -297,12 +338,12 @@ public:
 void AValleyWalker::StartCapture()
 {
     const TCHAR* Args=FCommandLine::Get();
-    const TCHAR* Flags[]={TEXT("ValleyStills"),TEXT("ValleyFilm"),TEXT("ValleyWalk"),TEXT("ValleyBench"),TEXT("ValleyLook"),TEXT("ValleyAtlas"),TEXT("ValleyJourney"),TEXT("ValleyStress")};
+    const TCHAR* Flags[]={TEXT("ValleyStills"),TEXT("ValleyFilm"),TEXT("ValleyWalk"),TEXT("ValleyBench"),TEXT("ValleyLook"),TEXT("ValleyAtlas"),TEXT("ValleyJourney"),TEXT("ValleyStress"),TEXT("ValleyRanges"),TEXT("ValleySummits")};
     for(int I=0;I<UE_ARRAY_COUNT(Flags);++I) if(FParse::Param(Args,Flags[I]))
     {
 #if WITH_EDITOR
         for(auto* Parent:{Field->Soil.Get(),Field->Water.Get(),Field->Branches.Get(),Field->Leaves.Get(),
-                         Field->Granite.Get(),Field->Material.Get(),Field->Wildflowers.Get()})
+                         Field->MountainRock.Get(),Field->Timberline.Get(),Field->Granite.Get(),Field->Material.Get(),Field->Wildflowers.Get()})
             if(Parent) Parent->EnsureIsComplete();
         if(GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
 #endif
@@ -317,10 +358,12 @@ void AValleyWalker::Record(APlayerController& PC,float Dt)
     {
         case FValleyCapture::Stills:
         case FValleyCapture::Look: Capture->Stages(*this); break;
+        case FValleyCapture::Summits:
         case FValleyCapture::Journey:
         case FValleyCapture::Film: Capture->Movie(*this); break;
         case FValleyCapture::Atlas: Capture->Specimens(*this); break;
         case FValleyCapture::Walk: ReadInput(PC,Dt); Capture->Check(*this,PC); break;
+        case FValleyCapture::Ranges:
         case FValleyCapture::Bench: Capture->Time(*this); break;
         case FValleyCapture::Stress: ReadInput(PC,Dt); Capture->Switches(*this,PC); break;
     }

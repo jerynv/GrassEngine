@@ -1,6 +1,7 @@
 """Test saved assets and optionally round-trip a new level in a disposable project."""
 from pathlib import Path
 from math import isclose
+import csv
 import time
 import unreal as u
 
@@ -142,7 +143,7 @@ world = u.EditorLoadingAndSavingUtils.load_map('/Game/RiverValley')
 basins = [a for a in actors.get_all_level_actors() if isinstance(a,u.RiverValley)]
 assert len(basins)==1
 basin = basins[0]
-assert len(basin.groves)==57 and len(basin.terrain_tiles)==36
+assert len(basin.groves)==57 and len(basin.terrain_tiles)==36 and len(basin.mountain_tiles)==8
 assert world.get_world_settings().get_editor_property('default_game_mode')==u.RiverValleyGameMode.static_class()
 basin.generate(1337)
 assert u.load_asset('/GrassEngine/Valley/T_GrassBed')
@@ -178,13 +179,75 @@ def record(b):
     return sizes,stats,tuple(sample),[(p.family,p.stage,p.root_local_cm.to_tuple()) for p in plants]
 
 
+def ranges(b):
+    assert len(b.mountain_tiles)==8
+    assert all(m.get_owner()==b and m.get_num_sections()==2 and
+               m.get_collision_enabled()==u.CollisionEnabled.NO_COLLISION for m in b.mountain_tiles)
+    assert b.timber_triangles>0
+    return b.mountain_triangles,b.timber_triangles,b.highest_summit_metres
+
+
 baseline = record(basin)
+compact = ranges(basin)
+assert 0<compact[0]<300000 and 3700<compact[2]<4000, compact
+assert basin.get_editor_property('mountain_detail')==u.MountainDetail.VALLEY
+basin.set_editor_property('mountain_detail',u.MountainDetail.FULL)
+basin.rebuild_mountains()
+full = ranges(basin)
+assert full[0]>1048576 and full[1]==compact[1] and full[2]>=compact[2] and record(basin)==baseline
+basin.set_editor_property('mountain_detail',u.MountainDetail.OFF)
+basin.rebuild_mountains()
+assert not basin.mountain_triangles and not basin.highest_summit_metres and not basin.timber_triangles
+assert all(m.get_num_sections()==0 for m in basin.mountain_tiles)
+assert record(basin)==baseline
+basin.set_editor_property('mountain_detail',u.MountainDetail.VALLEY)
+assert not basin.get_editor_property('cache_mountain_shape')
+basin.set_editor_property('cache_mountain_shape',True)
+basin.set_editor_property('mountain_height_scale',.5)
+basin.rebuild_mountains()
+half = ranges(basin)
+assert .48<half[2]/compact[2]<.52 and half[1]==compact[1] and record(basin)==baseline
+basin.set_editor_property('mountain_height_scale',1.)
+basin.rebuild_mountains()
+assert ranges(basin)==compact
+u.log(f'VALLEY_CHECK mountains {compact} versus full {full}, scale, collision and ecology passed')
 assert basin.region_name()=='Floodplain' and basin.reach_name()=='River island'
 other = basin.next_habitat_seed()
 assert other!=1337 and basin.get_editor_property('seed')==1337
 basin.generate(other)
 assert basin.region_name()=='River gorge' and basin.reach_name()=='Rapids'
 basin.generate(1337)
+assert ranges(basin)==compact
+
+# Apply each edit in both orders. Prime at natural height before starting the
+# clock so the second result cannot benefit from the first one's cache.
+trials = []
+levels = [.35,.5,.75,.95,1.05,1.25,1.45,1.55]
+for pair, height in enumerate(levels + levels[::-1]):
+    results = {}
+    timing = {}
+    for cached in (bool(pair%2), not bool(pair%2)):
+        basin.set_editor_property('cache_mountain_shape',cached)
+        basin.set_editor_property('mountain_height_scale',1.)
+        basin.rebuild_mountains()
+        assert ranges(basin)==compact
+        basin.set_editor_property('mountain_height_scale',height)
+        start = time.perf_counter()
+        basin.rebuild_mountains()
+        timing[cached] = round(1000*(time.perf_counter()-start),4)
+        results[cached] = ranges(basin)
+    assert results[True]==results[False] and record(basin)==baseline
+    trials.append([pair,int(pair%2),height,*results[True],timing[False],timing[True]])
+timings = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir()))/'GrassCapture/relief.csv'
+timings.parent.mkdir(parents=True,exist_ok=True)
+with timings.open('w',newline='') as f:
+    writer = csv.writer(f,lineterminator='\n')
+    writer.writerow('pair cached_first scale rock timber peak_m fresh_ms cached_ms'.split())
+    writer.writerows(trials)
+basin.set_editor_property('mountain_height_scale',1.)
+basin.set_editor_property('cache_mountain_shape',False)
+basin.rebuild_mountains()
+assert ranges(basin)==compact and record(basin)==baseline
 for k in range(57):
     mesh = basin.groves[k].get_editor_property('static_mesh')
     assert mesh and mesh.get_num_lods()==3, k
@@ -196,6 +259,7 @@ assert basin.get_editor_property('soil').get_name()=='M_Floodplain'
 assert basin.get_editor_property('water').get_name()=='M_River'
 for season in [u.ValleySeason.WINTER,u.ValleySeason.SPRING,u.ValleySeason.AUTUMN,u.ValleySeason.SUMMER]:
     basin.set_season(season)
+    assert ranges(basin)==compact
     assert record(basin)==baseline
     assert basin.groves[47].is_visible()==(season!=u.ValleySeason.WINTER)
     assert basin.groves[54].is_visible()
@@ -210,8 +274,11 @@ basin = actors.spawn_actor_from_class(u.RiverValley,u.Vector(0,0,0))
 assert basin.get_editor_property('terrain_collision')
 basin.generate(1337)
 assert record(basin)==baseline
-for x,y in [(-1243,872),(1621,143),(-392,-425),(8223,-2015)]:
-    probe = u.SystemLibrary.line_trace_single_for_objects(world,u.Vector(x,y,20000),u.Vector(x,y,-20000),
+# Hit all four stitched strips, a high ridge and a kilometre of river.
+for x,y in [(-1243,872),(1621,143),(-392,-425),(8223,-2015),
+            (10415,22416),(-5734,-22416),(22416,-12607),(-22416,8512),
+            (98612,138946),(3950,151463),(-181136,-14133)]:
+    probe = u.SystemLibrary.line_trace_single_for_objects(world,u.Vector(x,y,120000),u.Vector(x,y,-120000),
         [u.ObjectTypeQuery.ECC_WORLD_STATIC],True,[],u.DrawDebugTrace.NONE,True)
     assert probe,(x,y)
     z = basin.sample_surface(u.Vector2D(x,y))[0]
@@ -227,6 +294,7 @@ if '-ValleyRoundTrip' in u.SystemLibrary.get_command_line():
     basin.generate(-72635)
     basin.set_season(u.ValleySeason.AUTUMN)
     stored = record(basin)
+    stored_range = ranges(basin)
     assert u.EditorLoadingAndSavingUtils.save_map(world,'/Game/Probe')
     u.log(f'VALLEY_CHECK saved test level bytes={dest.stat().st_size}')
     u.EditorLoadingAndSavingUtils.new_blank_map(False)
@@ -238,7 +306,7 @@ if '-ValleyRoundTrip' in u.SystemLibrary.get_command_line():
     assert basin.get_editor_property('seed')==-72635
     assert basin.get_editor_property('season')==u.ValleySeason.AUTUMN
     basin.rebuild()
-    assert record(basin)==stored
+    assert record(basin)==stored and ranges(basin)==stored_range
     u.log('VALLEY_SAVE_PASS')
     import runpy
     runpy.run_path(str(Path(__file__).resolve().parents[2]/'tests/saved_field.py'))

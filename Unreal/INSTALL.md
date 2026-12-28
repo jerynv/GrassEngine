@@ -4,6 +4,10 @@ Copy the GrassEngine folder into your project's `Plugins` directory and rebuild.
 
 **For a new landscape**, place **River Valley** in a lit level at unit scale. Set the seed and season and choose **Rebuild**. Its terrain uses the locations of accepted grass clumps to shade the distant ground automatically.
 
+**Mountain Detail** defaults to **Valley**. Choose **Full** for a camera that leaves the central valley, or **Off** to keep the old horizon. Change **Mountain Height Scale** between 0.35 and 1.55 and click **Rebuild Mountains**. The mountains reach 16.384 km in each direction. Surface queries and optional collision end at about 2.26 km. The mountain material uses the first atmosphere sun for ridge shadows.
+
+For frequent height edits, enable **Cache Mountain Shape** under the advanced mountain settings. It keeps about 2 MiB per valley in memory. The demo enables it for the **−** and **=** keys. A new seed replaces those heights.
+
 **For existing ground**, place **Grass Field** over a surface that blocks world-static queries. Choose **Trace World Static**, set the extent and trace height, then **Rebuild** and save the level. The default field is 40 × 40 m. Rebuild after moving the field, editing the ground or changing the detail and distance settings.
 
 ## Keep your Landscape textured beyond the last blades

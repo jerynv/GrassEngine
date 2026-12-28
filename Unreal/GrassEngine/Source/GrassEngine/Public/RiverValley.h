@@ -5,10 +5,21 @@
 #include "RiverValley.generated.h"
 
 class UProceduralMeshComponent;
-namespace Valley { struct World; }
+namespace Valley { struct World; namespace Mountain { struct RockCache; } }
 
 UENUM(BlueprintType)
 enum class EValleySeason : uint8 { Spring, Summer, Autumn, Winter };
+
+UENUM(BlueprintType)
+enum class EMountainDetail : uint8
+{
+    /** The original short horizon. */
+    Off,
+    /** Static profiles simplified for observers inside the valley. */
+    Valley,
+    /** Keep every radial sample. Useful for views from outside the valley. */
+    Full
+};
 
 /** Immutable observations from the current seed. Index order is stable across seasons. */
 USTRUCT(BlueprintType)
@@ -43,6 +54,30 @@ public:
 
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Transient,Category="Valley")
     TObjectPtr<UProceduralMeshComponent> Channels;
+
+    /** Distant, visual-only relief. The basin owns the walkable surface. */
+    UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Transient,Category="Valley")
+    TArray<TObjectPtr<UProceduralMeshComponent>> MountainTiles;
+
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Valley|Mountains")
+    EMountainDetail MountainDetail=EMountainDetail::Valley;
+
+    /** Multiplier on the habitat's natural relief. Does not move the river or trees. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,Category="Valley|Mountains",meta=(ClampMin="0.35",ClampMax="1.55"))
+    float MountainHeightScale=1.f;
+
+    /** Keep about 2 MiB of unscaled rock for repeated height or detail changes. */
+    UPROPERTY(EditAnywhere,BlueprintReadWrite,AdvancedDisplay,Category="Valley|Mountains")
+    bool bCacheMountainShape=false;
+
+    UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Transient,Category="Valley|Mountains")
+    int32 MountainTriangles=0;
+
+    UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Transient,Category="Valley|Mountains")
+    int32 TimberTriangles=0;
+
+    UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Transient,Category="Valley|Mountains")
+    float HighestSummitMetres=0.f;
 
     UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Transient,Category="Valley")
     TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> Groves;
@@ -102,6 +137,10 @@ public:
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Valley|Library")
     TObjectPtr<UMaterialInterface> Soil;
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Valley|Library")
+    TObjectPtr<UMaterialInterface> MountainRock;
+    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Valley|Library")
+    TObjectPtr<UMaterialInterface> Timberline;
+    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Valley|Library")
     TObjectPtr<UMaterialInterface> Water;
     UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Valley|Library")
     TObjectPtr<UMaterialInterface> Branches;
@@ -114,6 +153,11 @@ public:
 
     UFUNCTION(BlueprintCallable, Category="Valley")
     void Generate(int32 NewSeed);
+
+    /** Apply relief or detail changes. Switching the old horizon on or off
+        also rebuilds the basin because it uses a different border. */
+    UFUNCTION(BlueprintCallable,CallInEditor,Category="Valley|Mountains")
+    void RebuildMountains();
 
     /** Change leaf retention, colour, light response, snow and ground cover in place. */
     UFUNCTION(BlueprintCallable, Category="Valley")
@@ -135,11 +179,13 @@ protected:
 
 private:
     TSharedPtr<Valley::World> Basin;
+    TSharedPtr<Valley::Mountain::RockCache> CachedShape;
     UPROPERTY(Transient)
     TArray<TObjectPtr<UMaterialInstanceDynamic>> Palette;
 
     int32 BuiltSeed=0;
     void BuildSurfaces();
+    void BuildMountains(bool KeepForest=false);
     void BuildGroves();
     void BindPalette();
 };

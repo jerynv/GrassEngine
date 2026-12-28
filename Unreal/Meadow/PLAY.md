@@ -1,8 +1,10 @@
-# River Valley 0.3.1
+# River Valley 0.4.0
 
 Double-click **Open Meadow.command** on a Mac with Unreal Engine 5.8 installed, or open **Meadow.uproject** and press **Play**. The first launch may pause while materials compile. The standalone **Meadow.app** also opens on this riverbank.
 
-Start with **U** for a 43-second trip through eight habitats or **L** for a tour that stays in the same valley. Both loop. Press the same key again to stop and explore the current view. **C** opens the control panel. **M** switches to the original rolling meadow and back.
+Press **O** to move between the bank, the overlook and a close view of the peaks. **I** plays an 18-second flight through the floodplain, the alpine valley and the gorge. Press **I** again to stop at the current view. The high country is scenery. Walking stays within 155 m of the origin on either axis.
+
+Use **U** for a 43-second trip through eight habitats or **L** for a tour that stays in the same valley. Both loop. Press the same key again to stop and explore the current view. **C** opens the control panel. **M** switches to the original rolling meadow and back.
 
 To see the grass blend into the snowy riverbank, start at seed **1337**, press **3**, then press **T** twice from summer. Walk down with **Q** and back up with **E**. The same ridge appears about 39 seconds into the **U** tour. **B** stops gusts if you want to isolate the change in detail.
 
@@ -16,6 +18,8 @@ To see the grass blend into the snowy riverbank, start at seed **1337**, press *
 | E / Q | Raise or lower the camera |
 | 1 / 2 / 3 | Visit the riverbank, confluence or ridge |
 | 4 / 5 / 6 / 7 / 8 | Find an oak, willow, fir, hazel or standing dead tree |
+| O / I | Cycle mountain views or start and stop the mountain tour |
+| - / = | Lower or raise the distant range in steps of 0.05. The trees and river stay in place |
 | 9 / 0 | Look down on the watershed or visit the lower reach |
 | H | Toggle the overhead view |
 | R | Return to the bank |
@@ -31,12 +35,13 @@ To see the grass blend into the snowy riverbank, start at seed **1337**, press *
 
 ## Revisit a place
 
-Type the seed with **G** and **Enter**. For the seeded lighting, press **K** until **Seeded** appears. For a plant missing from a particular habitat, the shortcut visits another available plant. A new seed regenerates the world and may briefly pause movement. **U** changes the active seed, season and lighting.
+Type the seed with **G** and **Enter**. For the seeded lighting, press **K** until **Seeded** appears. For a plant missing from a particular habitat, the shortcut visits another available plant. A new seed regenerates the world and may briefly pause movement. **U** and **I** change the active seed, season and lighting.
 
 | Seed | Habitat | Try |
 | ---: | --- | --- |
 | 1337 | Floodplain | 0 for an island with a second channel. 5 for a willow |
-| 9000 | Alpine meadow | 1 for lupines beneath the snowline |
+| 9000 | Alpine meadow | O for the snowfields above the lupines |
+| 206 | River gorge | O for the red cliffs in daylight |
 | 1 | Boreal forest | 0 for a quiet pool |
 | 17 | Hardwood forest | T from summer to autumn, then 3 |
 | 0 | River gorge | 0 for the stepped rapids |

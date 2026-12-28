@@ -4,9 +4,9 @@
 
 On macOS, [build the plugin](#build-and-reproduce) once, then double-click [Play Meadow](../Play%20Meadow.command). You can also open [Meadow.uproject](Meadow/Meadow.uproject) and press **Play**.
 
-Press **U** for a tour of eight habitats, **L** for a year in one valley or **C** for controls. [All controls and seeds](Meadow/PLAY.md) · [Winter ridge](../Play%20Winter%20Ridge.command)
+Press **O** for the overlook or **I** for the mountain tour. **U** visits eight habitats, **L** stays in one valley and **C** shows the controls. [All controls and seeds](Meadow/PLAY.md) · [Winter ridge](../Play%20Winter%20Ridge.command)
 
-![Seed 1337 on a summer riverbank](../docs/valley/bank.png)
+![Summer riverbank below the mountains on seed 1337](../docs/mountains/bank.webp)
 
 ## Generate a landscape in a project
 
@@ -17,13 +17,28 @@ Press **U** for a tour of eight habitats, **L** for a year in one valley or **C*
 
 The included Meadow project disables Nanite with `r.Nanite=0` in [DefaultEngine.ini](Meadow/Config/DefaultEngine.ini). Its meshes use conventional LODs. This avoids a UE 5.8.3 Nanite scene update assertion reproduced on Mac while switching shadows on large instance batches. The plugin does not change the rendering settings of other projects. The [stress test](../docs/VALLEY.md#verification) exercises shadow and visibility changes.
 
-The river and terrain are continuous meshes. The river uses **Single Layer Water**. Enable desktop shader support and configure your reflection and shadow settings for the target GPU. Terrain uses 36 tiled mesh components. Collision defaults on for new actors and cooks asynchronously in game worlds. The walk-through disables collision and queries heights directly. Trees, rocks and water are visual only. The horizon reaches about 2.3 km from the origin on each axis. The detailed planting covers the central valley. The demo bounds movement to ±155 m.
+The river and terrain are continuous meshes. The river uses **Single Layer Water**. Enable desktop shader support and configure your reflection and shadow settings for the target GPU. Terrain uses 36 tiled mesh components. Collision defaults on for new actors and cooks asynchronously in game worlds. The walk-through disables collision and queries heights directly. Trees, rocks and water are visual only. The detailed planting covers the central valley. The demo bounds movement to ±155 m.
+
+### Mountains
+
+Start at seed `1337` or try `9000` with daylight to see the high peaks. Set **Mountain Height Scale** between 0.35 and 1.55 and choose **Rebuild Mountains**. In the sample, press **-** or **=** to change the height live. Use the **Highest Summit Metres**, **Mountain Triangles** and **Timber Triangles** readouts to check the result. The material uses the first atmosphere sun for broad shadows. Seasonal snow changes with **Set Season**.
+
+Enable **Cache Mountain Shape** in the advanced settings for repeated edits. It keeps about 2 MiB of unscaled heights per valley in memory, so changing heights or detail can skip the geology calculation. The sample enables this for live editing. New actors leave it off. **Off** releases the cached heights.
+
+| Mountain Detail | Use |
+| --- | --- |
+| Valley | Default for observers in the central valley. The mesh stays fixed as the camera moves. |
+| Full | Retains every sample on the distant slopes. Use this for views farther from the river. |
+| Off | Restores the shorter horizon and original terrain resolution. |
+
+The range extends to 16.384 km on each axis. Terrain collision and surface queries end at 2.264 km. The eight outer sectors have no collision, navigation or shadow-map draws. [Shapes, measurements and camera comparisons](../docs/mountains/README.md)
 
 ### Blueprint interface
 
 | Function | Result |
 | --- | --- |
 | Generate | Rebuild from a signed 32-bit seed. Generation is synchronous. Call at a loading boundary or on request. |
+| Rebuild Mountains | Apply height or detail changes to the outer mesh. Switching to or from **Off** rebuilds the basin as well. |
 | Next Habitat Seed | Find a seed for the next of eight regions with a hash search. Pass it to Generate. |
 | Region Name / Reach Name | Read the habitat and lower river form for the active layout. |
 | Set Season | Change leaves, flowering, bark, snow, ground and grasses in place. Use the function to apply a runtime change. |
@@ -117,7 +132,7 @@ The [mesh builder](GrassEngine/Source/GrassEngineEditor/Private/GrassAssetBuilde
 
 The builder compensates for Unreal’s sRGB conversion when it writes the direction bytes. The vertex shader decodes the target, blends in the local tangent basis and passes the resulting world normal to the pixel shader. The last level maps each vertex to itself. The asset check requires every normal on that level to encode as `(128, 128, 255)`. This catches a change in shading even when [the blade outline stays fixed](../docs/valley/continuity/README.md#shaded-blades).
 
-When upgrading, replace plugin content and code together. On opening a 0.3.0 level, the editor moves the stored matrices and per-instance material data into the new batches and builds their bounds once. It does no new terrain traces. Saving the upgraded level retains the new batches. The public **Grass** and **Seed Heads** properties point to the active components. Direct string lookups on internal subobjects should use `BladeBatch` and `FlowerBatch` in 0.3.1. Saved actors refresh their fade settings on registration and their projection radius when the instance tree is ready. Rebuild after changing the detail scale, distance settings or global foliage distance multipliers. The [valley terrain](../docs/VALLEY.md#distant-grass) calculates a mask from accepted roots on each rebuild.
+When upgrading, replace plugin content and code together. On opening a 0.3.0 level, the editor moves the stored matrices and per-instance material data into the new batches and builds their bounds once. It does no new terrain traces. Saving the upgraded level retains the new batches. The public **Grass** and **Seed Heads** properties point to the active components. Direct string lookups on internal subobjects should use `BladeBatch` and `FlowerBatch` from 0.3.1 onward. Saved actors refresh their fade settings on registration and their projection radius when the instance tree is ready. Rebuild after changing the detail scale, distance settings or global foliage distance multipliers. The [valley terrain](../docs/VALLEY.md#distant-grass) calculates a mask from accepted roots on each rebuild.
 
 [BladeMotion](Materials/BladeMotion.hlsl) rotates root-to-vertex chords, caps movement to fit the expanded mesh bounds and limits downward displacement. Wind fades from 17 to 28 m. Farther away the shader skips wind and contact calculations while keeping the cheaper vertex transition active through the cull distance. Previous-frame contacts and trails feed the velocity pass. The two per-instance values encode dryness and a displacement limit. Mesh geometry and authored normals approximate curved leaves. Lighting uses root darkening, tip color, a fine rib that fades below pixel size, and two-sided transmission.
 
@@ -130,6 +145,10 @@ python3 Unreal/Scripts/meadow.py package
 python3 Unreal/Scripts/meadow.py check
 python3 Unreal/Scripts/meadow.py continuity --sizes
 python3 Unreal/Scripts/measure_transitions.py Unreal/Meadow/Saved/GrassCapture/Sizes --sizes
+python3 Unreal/Scripts/valley.py play --seed 9000 --view 11 --light day
+python3 Unreal/Scripts/valley.py look --view 12 --seed 1337 --relief 1.15
+python3 Unreal/Scripts/valley.py summits
+python3 Unreal/Scripts/valley.py ranges --view 11
 python3 Unreal/Scripts/valley.py play --seed 17 --season autumn
 python3 Unreal/Scripts/valley.py walk
 python3 Unreal/Scripts/meadow.py play
@@ -140,7 +159,7 @@ The first command runs Unreal's BuildPlugin, updates the editor modules and writ
 
 Build the native Apple silicon game with `python3 Unreal/Scripts/standalone.py`. It uses the installed engine's bundled .NET 10 and Xcode. It stages a project copy, compiles, cooks, generates the app bundle with UnrealBuildTool, packages and verifies the signature. An existing `Dist/Meadow.app` is preserved. Move it before requesting a fresh build. The app is locally signed for development and is not notarized for distribution.
 
-The capture tool supports `stills`, `atlas`, `look`, `film`, `journey`, `walk`, `stress` and `bench`. Add `--app` for the signed game. `--startup` exercises its configured startup map. `--label Example` writes into `Unreal/Meadow/Saved/ValleyCapture/Example`. Movie modes use ffmpeg and ffprobe. `--keep-frames` retains the source PNGs. For lower river rapids use `look --seed 0 --view 0 --light day`.
+The capture tool supports `stills`, `atlas`, `look`, `film`, `journey`, `summits`, `walk`, `stress`, `ranges` and `bench`. Add `--app` for the signed game. `--startup` exercises its configured startup map. `--label Example` writes into `Unreal/Meadow/Saved/ValleyCapture/Example`. Movie modes use ffmpeg and ffprobe. `--keep-frames` retains the source PNGs. For lower river rapids use `look --seed 0 --view 0 --light day`.
 
 To check the winter transition at the camera position used in the comparison, run the following commands. The first saves a single frame. The next two measure four 65-step sweeps. The [comparison guide](../docs/valley/continuity/README.md) explains the control renders.
 

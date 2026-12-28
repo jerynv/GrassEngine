@@ -36,7 +36,8 @@ def check_files():
         assert 'GrassEngine/Content/Meadow/MF_GrassCover.uasset' in plugin.namelist()
         assert 'Meadow/Content/RiverValley.umap' in demo.namelist()
         assert len([p for p in plugin.namelist() if '/Content/Valley/SM_Specimen_' in p])==57
-        for asset in ('M_River','M_Crown','M_Bark','M_Floodplain','M_Herb','M_Sedge','T_Shoots','T_Minerals','T_GrassBed'):
+        for asset in ('M_River','M_Crown','M_Bark','M_Floodplain','M_Herb','M_Sedge','T_Shoots','T_Minerals','T_GrassBed',
+                      'M_Mountain','M_Timberline','T_Crag','T_Pines'):
             assert f'GrassEngine/Content/Valley/{asset}.uasset' in plugin.namelist()
         for src,rel in files(PLUGIN.parent/'Materials'):
             assert src.read_bytes()==plugin.read('GrassEngine/Extras/Materials/'+str(rel)),rel

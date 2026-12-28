@@ -1,6 +1,8 @@
 #include "RiverValley.h"
 #include "ValleyModel.h"
 #include "ValleyCover.h"
+#include "MountainMesh.h"
+#include "MountainForest.h"
 #include "UnrealEngine.h"
 #include "Async/ParallelFor.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
@@ -21,8 +23,8 @@ T* Asset(const FString& Name)
     return FPackageName::DoesPackageExist(Path) ? ConstructorHelpers::FObjectFinder<T>(*Path).Object : nullptr;
 }
 
-constexpr int Tiles=6;
-enum ELayer { Silt, Current, Wood, Spray, Rock, Herb, Layers };
+constexpr int Tiles=Valley::Grid::Tiles;
+enum ELayer { Silt, Current, Wood, Spray, Rock, Herb, Peaks, Forest, Layers };
 using FStand=UHierarchicalInstancedStaticMeshComponent;
 
 void Tri(FProcMeshSection& Target,int A,int B,int C)
@@ -109,6 +111,8 @@ ARiverValley::ARiverValley()
     Radius=71;
     FloweringFraction=.19f;
     DetailDistanceScale=.61f;
+    Timberline=RiverTools::Asset<UMaterialInterface>(TEXT("M_Timberline"));
+    MountainRock=RiverTools::Asset<UMaterialInterface>(TEXT("M_Mountain"));
     Soil=RiverTools::Asset<UMaterialInterface>(TEXT("M_Floodplain"));
     Water=RiverTools::Asset<UMaterialInterface>(TEXT("M_River"));
     Branches=RiverTools::Asset<UMaterialInterface>(TEXT("M_Bark"));
@@ -128,6 +132,13 @@ ARiverValley::ARiverValley()
     };
     Channels=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("River"));
     Configure(Channels);
+    for(int K=0;K<Valley::Mountain::Sectors;++K)
+    {
+        auto* Sector=CreateDefaultSubobject<UProceduralMeshComponent>(FName(*FString::Printf(TEXT("Range_%02d"),K)));
+        Configure(Sector);
+        Sector->SetReceivesDecals(false);
+        MountainTiles.Add(Sector);
+    }
     for(int K=0;K<RiverTools::Tiles*RiverTools::Tiles;++K)
     {
         auto* Land=CreateDefaultSubobject<UProceduralMeshComponent>(FName(*FString::Printf(TEXT("Land_%02d"),K)));
@@ -187,6 +198,8 @@ void ARiverValley::Rebuild()
     if (!GetWorld()) return;
     if (!Grass || !SeedHeads || !Channels || TerrainTiles.Num()!=RiverTools::Tiles*RiverTools::Tiles ||
         TerrainTiles.Contains(nullptr) || Groves.Contains(nullptr) ||
+        MountainTiles.Num()!=Valley::Mountain::Sectors || MountainTiles.Contains(nullptr) ||
+        ((!MountainRock || !Timberline) && MountainDetail!=EMountainDetail::Off) ||
         !Material || !ClumpMesh || !Soil || !Water || !Leaves || !Branches || !Granite || !Wildflowers ||
         Library.Num()!=Valley::MeshSlots || Library.Contains(nullptr) || Groves.Num()!=Valley::MeshSlots)
     {
@@ -200,6 +213,10 @@ void ARiverValley::Rebuild()
     Basin->prepare(uint32(Seed));
     ParallelFor(Basin->n,[this](int Row){ Basin->sampleRow(Row); });
     Basin->weather();
+    if(MountainDetail!=EMountainDetail::Off)
+    {
+        Valley::Mountain::foothills(*Basin,[](int N,auto Row){ ParallelFor(N,Row); });
+    }
     ParallelFor(Basin->n,[this](int Row){ Basin->normalRow(Row); });
     Basin->succession();
     Basin->understory();
@@ -207,6 +224,7 @@ void ARiverValley::Rebuild()
     const double Layout=FPlatformTime::Seconds();
     Super::Rebuild();
     BuildSurfaces();
+    BuildMountains();
     BuildGroves();
     BindPalette();
     SetSeason(Season);
@@ -337,47 +355,158 @@ void ARiverValley::BuildSurfaces()
         if(Basin->terrain[A].bank<0 || Basin->terrain[B].bank<0 || Basin->terrain[C].bank<0)
             RiverTools::Tri(River,Wet(A),Wet(B),Wet(C));
     };
-    // Separate bounds let the renderer reject unseen hills. Only vertices on
-    // shared edges are duplicated, with identical normals and material fields.
-    const int Mid=Basin->mid;
-    const int Border[]={0,Mid-196,Mid-81,Mid,Mid+81,Mid+196,N-1};
-    static_assert(UE_ARRAY_COUNT(Border)==RiverTools::Tiles+1);
-    FProcMeshSection Land;
-    for(int Row=0;Row<RiverTools::Tiles;++Row) for(int Col=0;Col<RiverTools::Tiles;++Col)
+    // Two rows of scratch space keep peak memory bounded. Worker tasks write
+    // disjoint plain arrays. Component updates stay on the game thread.
+    constexpr int Batch=2*RiverTools::Tiles;
+    static_assert(RiverTools::Tiles%2==0);
+    const bool Collision=bTerrainCollision;
+    const bool Mountains=MountainDetail!=EMountainDetail::Off;
+    TArray<int32> GridIds[Batch];
+    TArray<FProcMeshSection> Sections;
+    Sections.SetNum(Batch);
+    for(int Base=0;Base<TerrainTiles.Num();Base+=Batch)
     {
-        const int DX=Border[Col+1]-Border[Col]+1,DY=Border[Row+1]-Border[Row]+1;
-        Land.SectionLocalBox=FBox(ForceInit);
-        Land.bEnableCollision=bTerrainCollision;
-        Land.ProcVertexBuffer.SetNum(DX*DY,EAllowShrinking::No);
-        Land.ProcIndexBuffer.Reset(6*(DX-1)*(DY-1));
-        for(int Y=0;Y<DY;++Y) for(int X=0;X<DX;++X)
+        ParallelFor(Batch,[&](int Slot)
         {
-            const int I=X+Border[Col],J=Y+Border[Row],K=J*N+I,Local=Y*DX+X;
-            const auto& C=Basin->terrain[K];
-            FProcMeshVertex& V=Land.ProcVertexBuffer[Local];
-            V.UV0=FVector2D(Basin->axis[I],Basin->axis[J]);
-            V.Position=FVector(100*V.UV0.X,100*V.UV0.Y,100*C.land);
-            V.Normal=FVector(C.normal.x,C.normal.y,C.normal.z);
-            V.Tangent=FProcMeshTangent(FVector(C.normal.z,0,-C.normal.x).GetSafeNormal(),false);
-            V.UV1=FVector2D(C.bank,C.wet);
-            V.UV2=FVector2D(C.normal.z,C.land);
-            V.UV3=FVector2D(C.shade,C.cover);
-            const float Burn=Basin->river.burn(Basin->axis[I],Basin->axis[J],C.bank);
-            V.Color=FColor(uint8(C.canopy*255.f+.5f),uint8(Burn*255.f+.5f),Basin->river.region==Valley::Downs?255:0,Carpet.sample(I,J));
-            Land.SectionLocalBox+=V.Position;
-            if(X>0 && Y>0)
+            const Valley::Grid::Patch Patch(N,Base+Slot,Mountains);
+            auto& Land=Sections[Slot];
+            auto& Ids=GridIds[Slot];
+            Ids.Reset(Patch.vertices());
+            Land.SectionLocalBox=FBox(ForceInit);
+            Land.bEnableCollision=Collision;
+            Land.ProcVertexBuffer.Reset(Patch.vertices());
+            Land.ProcIndexBuffer.Reset(6*Patch.vertices());
+            Patch.mesh([&](int K)
             {
-                RiverTools::Tri(Land,Local-DX-1,Local-1,Local);
-                RiverTools::Tri(Land,Local-DX-1,Local,Local-DX);
-                WaterTriangle(K-N-1,K-1,K);
-                WaterTriangle(K-N-1,K,K-N);
-            }
+                const int I=K%N,J=K/N;
+                Ids.Add(K);
+                const auto& C=Basin->terrain[K];
+                FProcMeshVertex& V=Land.ProcVertexBuffer.AddDefaulted_GetRef();
+                V.UV0=FVector2D(Basin->axis[I],Basin->axis[J]);
+                V.Position=FVector(100*V.UV0.X,100*V.UV0.Y,100*C.land);
+                V.Normal=FVector(C.normal.x,C.normal.y,C.normal.z);
+                V.Tangent=FProcMeshTangent(FVector(C.normal.z,0,-C.normal.x).GetSafeNormal(),false);
+                V.UV1=FVector2D(C.bank,C.wet);
+                V.UV2=FVector2D(C.normal.z,C.land);
+                const bool Upland=Mountains &&
+                    FMath::Max(FMath::Abs(V.UV0.X),FMath::Abs(V.UV0.Y))>174.f;
+                V.UV3=FVector2D(C.shade,Upland?Valley::Mountain::timber(Basin->river,V.UV0.X,V.UV0.Y,C.land,C.bank,C.normal.z):C.cover);
+                const float Burn=Basin->river.burn(Basin->axis[I],Basin->axis[J],C.bank);
+                V.Color=FColor(uint8(C.canopy*255.f+.5f),uint8(Burn*255.f+.5f),Basin->river.region==Valley::Downs?255:0,Carpet.sample(I,J));
+                Land.SectionLocalBox+=V.Position;
+            },[&](int A,int B,int C){ RiverTools::Tri(Land,A,B,C); });
+        });
+        for(int Slot=0;Slot<Batch;++Slot)
+        {
+            const auto& Ids=GridIds[Slot];
+            const auto& Indices=Sections[Slot].ProcIndexBuffer;
+            for(int K=0;K<Indices.Num();K+=3)
+                WaterTriangle(Ids[Indices[K]],Ids[Indices[K+1]],Ids[Indices[K+2]]);
+            auto* Tile=TerrainTiles[Base+Slot].Get();
+            Tile->SetCollisionEnabled(Collision?ECollisionEnabled::QueryAndPhysics:ECollisionEnabled::NoCollision);
+            Tile->SetProcMeshSection(0,Sections[Slot]);
         }
-        auto* Tile=TerrainTiles[Row*RiverTools::Tiles+Col].Get();
-        Tile->SetCollisionEnabled(bTerrainCollision?ECollisionEnabled::QueryAndPhysics:ECollisionEnabled::NoCollision);
-        Tile->SetProcMeshSection(0,Land);
     }
     Channels->SetProcMeshSection(0,River);
+}
+
+void ARiverValley::RebuildMountains()
+{
+    if(!GetWorld()) return;
+    const bool Enabled=MountainDetail!=EMountainDetail::Off;
+    if(!Basin || Seed!=BuiltSeed || Basin->compactStrips!=Enabled ||
+       MountainTiles.Num()!=Valley::Mountain::Sectors || MountainTiles.Contains(nullptr))
+    {
+        Rebuild();
+        return;
+    }
+    if(Enabled) BuildMountains(true);
+}
+
+void ARiverValley::BuildMountains(bool KeepForest)
+{
+    using namespace Valley::Mountain;
+    MountainTriangles=0;
+    if(!KeepForest) TimberTriangles=0;
+    HighestSummitMetres=0;
+    if(!bCacheMountainShape || MountainDetail==EMountainDetail::Off) CachedShape.Reset();
+    if(MountainDetail==EMountainDetail::Off)
+    {
+        for(auto& Sector:MountainTiles) if(Sector->GetNumSections()) Sector->ClearAllMeshSections();
+        return;
+    }
+    const bool Full=MountainDetail==EMountainDetail::Full;
+    const double Start=FPlatformTime::Seconds();
+    if(bCacheMountainShape && !CachedShape) CachedShape=MakeShared<RockCache>();
+    auto* Cache=CachedShape.Get();
+    Range Ridges(*Basin,FMath::Clamp(MountainHeightScale,.35f,1.55f));
+    // Work on plain buffers only. UObject calls and section submission stay
+    // on the game thread. Group adjacent rays to amortise scheduling overhead.
+    constexpr int Batch=16;
+    static_assert(Columns%Batch==0);
+    ParallelFor(Columns/Batch,[&](int Block)
+    {
+        for(int I=Block*Batch;I<(Block+1)*Batch;++I) Ridges.sample(*Basin,I,Cache);
+    });
+    std::vector<Column> Filtered(Columns);
+    ParallelFor(Columns/Batch,[&](int Block)
+    {
+        for(int I=Block*Batch;I<(Block+1)*Batch;++I) Ridges.filter(I,Filtered[I]);
+    });
+    Ridges.profiles.swap(Filtered);
+    const double Sampled=FPlatformTime::Seconds();
+    TArray<FProcMeshSection> Buffers;
+    Buffers.SetNum(KeepForest?Sectors:Sectors*2);
+    ParallelFor(Sectors,[&](int K)
+    {
+        auto& Surface=Buffers[K];
+        const int Estimate=(1+Columns/Sectors)*(Full?Depth+1:56)+Basin->mid+1;
+        Surface.ProcVertexBuffer.Reserve(Estimate);
+        Surface.ProcIndexBuffer.Reserve(Estimate*6);
+        Surface.bEnableCollision=false;
+        Ridges.mesh(*Basin,K,Full,[&](const Sample& A)
+        {
+            auto& V=Surface.ProcVertexBuffer.AddDefaulted_GetRef();
+            V.Position=FVector(A.p.x*100,A.p.y*100,A.p.z*100);
+            V.Normal=FVector(A.normal.x,A.normal.y,A.normal.z);
+            V.Tangent=FProcMeshTangent(FVector(A.normal.z,0,-A.normal.x).GetSafeNormal(),false);
+            V.UV0=FVector2D(A.normal.x,A.normal.y);
+            V.UV1=FVector2D(A.shelter,A.exposure);
+            const auto& H=A.horizon;
+            V.UV2=FVector2D(H[0],H[1]);
+            V.UV3=FVector2D(H[2],H[3]);
+            V.Color=FColor(uint8(H[4]*255+.5f),uint8(H[5]*255+.5f),uint8(H[6]*255+.5f),uint8(H[7]*255+.5f));
+            Surface.SectionLocalBox+=V.Position;
+        },[&](int A,int B,int C){RiverTools::Tri(Surface,A,B,C);});
+        if(KeepForest) return;
+        auto& Woods=Buffers[K+Sectors];
+        Woods.bEnableCollision=false;
+        forest(*Basin,K,[&](const Crown& A)
+        {
+            auto& V=Woods.ProcVertexBuffer.AddDefaulted_GetRef();
+            V.Position=FVector(A.p.x*100,A.p.y*100,A.p.z*100);
+            V.Normal=FVector(A.normal.x,A.normal.y,A.normal.z);
+            V.Tangent=FProcMeshTangent(FVector(A.normal.z,0,-A.normal.x).GetSafeNormal(),false);
+            V.UV0=FVector2D(A.u,A.v);
+            V.UV1=FVector2D(A.tint,A.light);
+            Woods.SectionLocalBox+=V.Position;
+        },[&](int A,int B,int C){RiverTools::Tri(Woods,A,B,C);});
+    });
+    const double Meshed=FPlatformTime::Seconds();
+    for(int K=0;K<Sectors;++K)
+    {
+        const auto& Surface=Buffers[K];
+        MountainTriangles+=Surface.ProcIndexBuffer.Num()/3;
+        HighestSummitMetres=FMath::Max(HighestSummitMetres,float(Surface.SectionLocalBox.Max.Z*.01));
+        MountainTiles[K]->SetProcMeshSection(0,Surface);
+        if(!KeepForest)
+        {
+            TimberTriangles+=Buffers[K+Sectors].ProcIndexBuffer.Num()/3;
+            MountainTiles[K]->SetProcMeshSection(1,Buffers[K+Sectors]);
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Valley mountains | %d rock, %d timber triangles, %.1f m peak, %.0f m half-width | sample %.2f ms, mesh %.2f ms, submit %.2f ms"),
+        MountainTriangles,TimberTriangles,HighestSummitMetres,Outer,1000*(Sampled-Start),1000*(Meshed-Sampled),1000*(FPlatformTime::Seconds()-Meshed));
 }
 
 void ARiverValley::BuildGroves()
@@ -410,6 +539,21 @@ void ARiverValley::BindPalette()
     Palette.Reset();
     for(auto* Parent:{Soil.Get(),Water.Get(),Branches.Get(),Leaves.Get(),Granite.Get(),Wildflowers.Get()})
         Palette.Add(UMaterialInstanceDynamic::Create(Parent,this));
+    Palette.Add(MountainRock?UMaterialInstanceDynamic::Create(MountainRock,this):nullptr);
+    Palette.Add(Timberline?UMaterialInstanceDynamic::Create(Timberline,this):nullptr);
+    Palette[RiverTools::Silt]->SetScalarParameterValue(TEXT("Montane"),MountainDetail==EMountainDetail::Off?0.f:Basin->river.region==Valley::Gorge?2.f:1.f);
+    if(auto* Peaks=Palette[RiverTools::Peaks].Get())
+    {
+        const auto& Profile=Valley::Mountain::Profiles[Basin->river.region];
+        Peaks->SetScalarParameterValue(TEXT("SnowLine"),Profile.snow);
+        Peaks->SetScalarParameterValue(TEXT("TreeLine"),Profile.forest);
+        Peaks->SetScalarParameterValue(TEXT("Sandstone"),Basin->river.region==Valley::Gorge?1.f:0.f);
+        for(auto& Sector:MountainTiles)
+        {
+            Sector->SetMaterial(0,Peaks);
+            Sector->SetMaterial(1,Palette[RiverTools::Forest]);
+        }
+    }
     const float End=FMath::Clamp(CullDistance,100.f,1000000.f)*.01f*GetCachedScalabilityCVars().ViewDistanceScale;
     Palette[RiverTools::Silt]->SetScalarParameterValue(TEXT("GrassEndMetres"),End);
     for(auto& Tile:TerrainTiles) Tile->SetMaterial(0,Palette[RiverTools::Silt]);
@@ -442,7 +586,7 @@ void ARiverValley::SetSeason(EValleySeason NewSeason)
         Palette[RiverTools::Current]->SetVectorParameterValue(TEXT("Scattering"),Scatter[Zone]);
         Palette[RiverTools::Current]->SetVectorParameterValue(TEXT("Absorption"),Absorption[Zone]);
         Palette[RiverTools::Current]->SetScalarParameterValue(TEXT("Speed"),Basin->river.climate.grade);
-        Palette[RiverTools::Silt]->SetScalarParameterValue(TEXT("SnowLine"),Zone==Valley::Alpine?116.f:174.f);
+        Palette[RiverTools::Silt]->SetScalarParameterValue(TEXT("SnowLine"),MountainDetail==EMountainDetail::Off?(Zone==Valley::Alpine?116.f:174.f):900.f);
     }
     for(int Slot=Valley::HerbSlot;Slot<Groves.Num();++Slot)
     {

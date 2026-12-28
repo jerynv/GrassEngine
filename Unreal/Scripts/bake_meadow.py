@@ -237,13 +237,13 @@ def mask_material(name, value):
 
 
 
-def floodplain(grain, bed):
+def floodplain(grain, bed, crag):
     g = Graph('/GrassEngine/Valley', 'M_Floodplain')
     density = g.node(u.MaterialExpressionVertexColor)
-    packed = g.custom('Floodplain.hlsl', out=4, GroundUV=g.texcoord(0), Bank=g.texcoord(1),
+    packed = g.custom('Floodplain.hlsl', out=4, GroundUV=g.texcoord(0), Bank=g.texcoord(1), Crag=g.texture(crag),
                       Bed=g.texture(bed), RootArea=(density,'A'), GrassEnd=g.scalar('GrassEndMetres',71.5),
                       Slope=g.texcoord(2), Cover=g.texcoord(3), Grain=g.texture(grain),
-                      Crowns=density, Altitude=g.scalar('SnowLine',174),
+                      Crowns=density, Altitude=g.scalar('SnowLine',174), Ranges=g.scalar('Montane',0),
                       Year=g.scalar('Season'), Eye=g.node(u.MaterialExpressionCameraPositionWS),
                       Pos=g.node(u.MaterialExpressionWorldPosition))
     g.connect(g.mask(packed, 'rgb'), prop.MP_BASE_COLOR)
@@ -258,6 +258,53 @@ def floodplain(grain, bed):
     g.connect(bump, prop.MP_NORMAL)
     g.connect(g.custom('return .36+.56*smoothstep(-.12,.53,Bank.x);',out=1,Bank=g.texcoord(1)), prop.MP_ROUGHNESS)
     g.connect(g.constant(.19), prop.MP_SPECULAR)
+    return g.finish()
+
+
+def timber_material(pines):
+    g = Graph('/GrassEngine/Valley', 'M_Timberline')
+    g.mat.set_editor_property('two_sided', True)
+    g.mat.set_editor_property('blend_mode',u.BlendMode.BLEND_MASKED)
+    g.mat.set_editor_property('opacity_mask_clip_value',.34)
+    stand = g.custom('Timberline.hlsl',out=4, UV=g.texcoord(0),Data=g.texcoord(1),
+                     Pines=g.texture(pines),Year=g.scalar('Season'))
+    g.connect(g.mask(stand,'rgb'),prop.MP_BASE_COLOR)
+    g.connect(g.mask(stand,'a'),prop.MP_OPACITY_MASK)
+    g.connect(g.custom('return float3(0,0,Side);',Side=g.node(u.MaterialExpressionTwoSidedSign)),prop.MP_NORMAL)
+    g.connect(g.constant(.93),prop.MP_ROUGHNESS)
+    g.connect(g.constant(.08),prop.MP_SPECULAR)
+    return g.finish()
+
+
+def mountain_material(grain, crag):
+    g = Graph('/GrassEngine/Valley', 'M_Mountain')
+    relative = g.node(u.MaterialExpressionWorldPosition,
+                      world_position_shader_offset=u.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
+    spaces = u.MaterialPositionTransformSource
+    local = g.node(u.MaterialExpressionTransformPosition,
+                   transform_source_type=spaces.TRANSFORMPOSSOURCE_TRANSLATED_WORLD,
+                   transform_type=spaces.TRANSFORMPOSSOURCE_LOCAL)
+    assert lib.connect_material_expressions(relative, '', local, '')
+    diagonal = g.node(u.MaterialExpressionVertexColor)
+    light = g.node(u.MaterialExpressionSkyAtmosphereLightDirection)
+    sun = g.node(u.MaterialExpressionTransform,
+                 transform_source_type=u.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD,
+                 transform_type=u.MaterialVectorCoordTransform.TRANSFORM_LOCAL)
+    assert lib.connect_material_expressions(light, '', sun, '')
+    surface = g.custom('Mountain.hlsl', LocalCm=local, Slope=g.texcoord(0), Relief=g.texcoord(1),
+                       Sun=sun, HorizonX=g.texcoord(2), HorizonY=g.texcoord(3),
+                       Diagonal=diagonal, SW=(diagonal,'A'),
+                       Crag=g.texture(crag), Grain=g.texture(grain), Year=g.scalar('Season'),
+                       SnowLine=g.scalar('SnowLine',1830), TreeLine=g.scalar('TreeLine',1060),
+                       Sandstone=g.scalar('Sandstone',0))
+    normal = u.CustomOutput()
+    normal.set_editor_property('output_name','Tangent')
+    normal.set_editor_property('output_type',u.CustomMaterialOutputType.CMOT_FLOAT3)
+    surface.set_editor_property('additional_outputs',[normal])
+    g.connect(surface,prop.MP_BASE_COLOR)
+    g.connect(surface,prop.MP_NORMAL,'Tangent')
+    g.connect(g.constant(.86),prop.MP_ROUGHNESS)
+    g.connect(g.constant(.16),prop.MP_SPECULAR)
     return g.finish()
 
 
@@ -387,10 +434,12 @@ def valley(spawn, meadow, fescue, bed):
     world = u.EditorLoadingAndSavingUtils.new_blank_map(False)
     atlas = save(baker.bake_atlas())
     grain = save(baker.bake_minerals())
-    materials = dict(soil=floodplain(grain,bed),water=river_material(grain),material=blade_material(True))
+    crag = save(baker.bake_crag_tile())
+    materials = dict(soil=floodplain(grain,bed,crag),water=river_material(grain),material=blade_material(True))
     wood, crown, stone = [tree_material(name,grain,atlas) for name in ('M_Bark','M_Crown','M_Granite')]
     herbs = herb_material()
-    materials.update(branches=wood,leaves=crown,granite=stone,wildflowers=herbs)
+    materials.update(mountain_rock=mountain_material(grain,crag),timberline=timber_material(save(baker.bake_pine_tile())),
+                     branches=wood,leaves=crown,granite=stone,wildflowers=herbs)
     library = []
     for slot in range(57):
         asset = save(baker.bake_specimen(slot,wood,crown,stone,herbs))
@@ -491,4 +540,12 @@ def build():
     u.log('GRASS_BAKE_PASS')
 
 
-build()
+if '-MountainBake' in u.SystemLibrary.get_command_line():
+    grain = u.load_asset('/GrassEngine/Valley/T_Minerals')
+    crag = save(baker.bake_crag_tile())
+    floodplain(grain,u.load_asset('/GrassEngine/Valley/T_GrassBed'),crag)
+    mountain_material(grain,crag)
+    timber_material(save(baker.bake_pine_tile()))
+    u.log('MOUNTAIN_BAKE_PASS')
+else:
+    build()

@@ -26,10 +26,10 @@ def main():
     else:
         flags.append('-O3')
     with tempfile.TemporaryDirectory(prefix='GrassFixtures-') as stage:
-        for target in ('model', 'transition', 'cover', 'herbs', 'botany', 'valley'):
+        for target in ('model', 'transition', 'cover', 'herbs', 'botany', 'valley', 'mountains'):
             path = Path(stage)/target
             subprocess.run([*flags, ROOT/'tests'/f'{target}.cpp', '-o', path], check=True)
-            subprocess.run([path], check=True)
+            subprocess.run([path, str(args.seeds)] if target == 'mountains' else [path], check=True)
             if target == 'valley' and args.seeds:
                 subprocess.run([path, str(args.seeds)], check=True)
             print('PASS', target, flush=True)

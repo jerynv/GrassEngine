@@ -52,7 +52,7 @@ def package():
             print(output)
 
 
-def bake():
+def bake(mountains_only=False):
     # Loading the original plugin roots its default materials in the class default
     # object. Generate fresh packages elsewhere, then copy only verified outputs.
     OUTPUT.mkdir(parents=True, exist_ok=True)
@@ -66,10 +66,23 @@ def bake():
         shutil.copy2(PLUGIN/'GrassEngine.uplugin',plugin)
         for folder in ('Binaries','Source'):
             shutil.copytree(PLUGIN/folder,plugin/folder)
+        if mountains_only:
+            materials = plugin/'Content/Valley'
+            materials.mkdir(parents=True)
+            for source in ('T_Minerals.uasset','T_GrassBed.uasset'):
+                shutil.copy2(PLUGIN/'Content/Valley'/source,materials)
         command = [UE/'Binaries/Mac/UnrealEditor-Cmd',stage/PROJECT.name,
                    '-unattended','-NullRHI','-nosplash','-NoSound','-NoSourceControl','-GrassAssetBake',
                    '-run=pythonscript','-script='+str(ROOT/'Scripts/bake_meadow.py'),'-abslog='+str(log)]
+        if mountains_only:
+            command.append('-MountainBake')
         subprocess.run(command,check=True,env={**os.environ,'LC_ALL':'C'})
+        if mountains_only:
+            assert 'MOUNTAIN_BAKE_PASS' in log.read_text(errors='replace'), log
+            for asset in ('M_Mountain.uasset','T_Crag.uasset','M_Floodplain.uasset','M_Timberline.uasset','T_Pines.uasset'):
+                shutil.copy2(materials/asset,PLUGIN/'Content/Valley'/asset)
+            print(log)
+            return
         if 'GRASS_BAKE_PASS' not in log.read_text(errors='replace'):
             raise RuntimeError(f'Asset bake did not finish. See {log}')
         outputs = [(stage/'Content'/name,DEMO/'Content'/name) for name in
@@ -77,7 +90,7 @@ def bake():
         outputs.extend((plugin/'Content/Meadow'/name,PLUGIN/'Content/Meadow'/name)
                        for name in ('M_Blade.uasset','SM_Sward.uasset','SM_Fescue.uasset','MF_GrassCover.uasset'))
         valley = sorted((plugin/'Content/Valley').glob('*.uasset'))
-        assert len(valley)==67, [path.name for path in valley]
+        assert len(valley)==71, [path.name for path in valley]
         outputs.extend((src,PLUGIN/'Content/Valley'/src.name) for src in valley)
         assert all(src.stat().st_size>0 for src,_ in outputs)
         for src, dst in outputs:
@@ -180,8 +193,11 @@ if __name__ == '__main__':
     parser.add_argument('--sizes', action='store_true', help='Vary clump proportions in the continuity sweep')
     parser.add_argument('--height',type=int,choices=[900,1080,1440,2160],default=900,
                         help='16:9 render height for standalone benchmarks')
+    parser.add_argument('--mountains-only',action='store_true',help='Rebuild the two mountain textures and three materials')
     args = parser.parse_args()
     action = args.action
+    if args.mountains_only and action!='bake':
+        parser.error('Use --mountains-only with bake')
     if args.sizes and action!='continuity':
         parser.error('Use --sizes with continuity')
     if args.app and action in ('check','package','bake'):
@@ -195,6 +211,6 @@ if __name__ == '__main__':
     if action == 'package':
         package()
     elif action == 'bake':
-        bake()
+        bake(args.mountains_only)
     else:
         execute(action,args.lean,args.detail_scale,args.app,args.height,args.sizes)

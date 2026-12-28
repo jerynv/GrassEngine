@@ -4,6 +4,12 @@ Extract the GrassEngine folder to YourProject/Plugins. Enable Grass Engine
 in Edit → Plugins, restart the editor and place a Grass Field actor on a
 ground surface. The two meshes and foliage material ship with the plugin.
 
+For a whole valley, place River Valley instead. Set Seed and Season,
+then click Rebuild. Adjust Mountain Height Scale and click Rebuild Mountains.
+Mountain Detail defaults to Valley. Choose Full for views outside the
+river basin or Off for the original hills. Collision and surface queries
+cover the inner 2.26 km on either side of the origin. The peaks are scenery.
+
 For a 40 m square, keep Extent at 2000 on both axes and Clump Count at
 12000. The default plane is ready when placed. Click Rebuild after editing
 scatter, appearance, terrain or distance settings. Save the populated level.
@@ -23,8 +29,9 @@ shadows costs GPU time. Try a short shadow range before reducing detail.
 The two components do not collide with players or affect navigation.
 
 The optional Meadow example project has its own map and walking controls.
-C shows the controls, H switches to an overhead view, B toggles wind, X
-toggles contact and V toggles grass shadows.
+On the river, press O to cycle mountain views or I to fly over the
+valley. Use - and = to change peak height. C shows the controls. H switches to an overhead view. B toggles
+wind, X toggles contact and V toggles grass shadows.
 
 The Extras/Materials folder in the Mac release contains the shader source
 used in the baked materials. To change an expression, edit its corresponding

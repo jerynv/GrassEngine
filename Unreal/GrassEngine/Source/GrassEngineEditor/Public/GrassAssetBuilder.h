@@ -31,6 +31,12 @@ public:
     static UTexture2D* BakeGrassTile();
 
     UFUNCTION(BlueprintCallable, Category="Grass|Authoring")
+    static UTexture2D* BakeCragTile();
+
+    UFUNCTION(BlueprintCallable, Category="Grass|Authoring")
+    static UTexture2D* BakePineTile();
+
+    UFUNCTION(BlueprintCallable, Category="Grass|Authoring")
     static UStaticMesh* BakeSpecimen(int32 Slot, UMaterialInterface* Bark, UMaterialInterface* Leaves, UMaterialInterface* Granite, UMaterialInterface* Herb);
 
     UFUNCTION(BlueprintPure, Category="Grass|Authoring")

@@ -15,7 +15,7 @@ void AValleyHUD::DrawHUD()
     UFont* Font=UEngine::GetMediumFont();
     if(!Font) return;
     const float Width=Canvas->ClipX,Height=Canvas->ClipY;
-    const float S=FMath::Min3(FMath::Clamp(Height/900.f,.89f,2.3f),Width/640.f,Height/686.f);
+    const float S=FMath::Min3(FMath::Clamp(Height/900.f,.89f,2.3f),Width/640.f,Height/717.f);
     if(S<=0) return;
     const float Alpha=P->bControls || P->bTyping || P->bGuide?1.f:FMath::Min(P->Timer*2.3f,1.f);
     const FLinearColor Back(.007f,.017f,.015f,.87f*Alpha);
@@ -30,7 +30,7 @@ void AValleyHUD::DrawHUD()
     GetTextSize(TEXT("Mg"),TW,TH,Font,1);
     const float Base=17.f*S/FMath::Max(1.f,TH);
     const bool Reading=P->bGuide && !P->bControls && !P->bTyping;
-    const float H=P->bControls?653.f:Reading?117.f:83.f;
+    const float H=P->bControls?682.f:Reading?117.f:83.f;
     const float Left=28*S,Top=Height-(H+28)*S;
     auto Text=[&](const FString& Value,float X,float Y,FLinearColor Color,float Scale=1.f)
     {
@@ -72,7 +72,7 @@ void AValleyHUD::DrawHUD()
     Row(1,TEXT("Mouse"),TEXT("Look around"));
     Row(2,TEXT("E / Q"),TEXT("Raise or lower view"));
     Row(3,TEXT("1 – 9 / 0"),TEXT("Viewpoints / Lower river"));
-    Row(4,TEXT("H"),TEXT("Overhead map"),P->bMap);
+    Row(4,TEXT("H / O"),TEXT("Map / Mountain views"));
     Row(5,TEXT("T"),TEXT("Cycle seasons"));
     Row(6,TEXT("N / P"),TEXT("Next or previous seed"));
     Row(7,TEXT("G"),TEXT("Enter a seed"));
@@ -84,7 +84,8 @@ void AValleyHUD::DrawHUD()
     Row(13,TEXT("J"),TEXT("Visit another growth state"));
     Row(14,TEXT("L / U"),TEXT("River tour / All habitats"),P->TourTime>=0);
     Row(15,TEXT("K"),*P->LightName());
-    Row(16,TEXT("Y"),TEXT("Next habitat"));
-    DrawRect(Line,Left+20*S,Top+600*S,383*S,S);
-    Text(FString::Printf(TEXT("%d trees     %d shrubs     %d herbs"),F.Trees,F.Shrubs,F.Herbs),20,616,Dim,.89f);
+    Row(16,TEXT("Y / I"),TEXT("Habitat / Mountain tour"));
+    Row(17,TEXT("- / ="),TEXT("Lower / Raise mountains"));
+    DrawRect(Line,Left+20*S,Top+629*S,383*S,S);
+    Text(FString::Printf(TEXT("%d trees     %d shrubs     %d herbs"),F.Trees,F.Shrubs,F.Herbs),20,645,Dim,.89f);
 }
