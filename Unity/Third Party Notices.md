@@ -32,3 +32,17 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Highland terrain
+
+The JPEGs in `Runtime/Resources/GrassEngine/Fells` are unmodified 1K material
+maps from [Poly Haven](https://polyhaven.com/license), released under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+| Unity resource | Material | Maps |
+| --- | --- | --- |
+| Turf | [Grass Ground](https://polyhaven.com/a/grass_ground) | Diffuse and DirectX normal |
+| Shingle | [Rock Ground 02](https://polyhaven.com/a/rock_ground_02) | Diffuse and DirectX normal |
+| Crag | [Aerial Rocks 02](https://polyhaven.com/a/aerial_rocks_02) | Diffuse and DirectX normal |
+| Schist | [Rock Face 04](https://polyhaven.com/a/rock_face_04) | Diffuse |
+| Moor | [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) | Diffuse |

@@ -88,6 +88,16 @@ namespace GrassEngine
         public readonly int LivingTufts;
         public readonly float MinX, MaxX, MinY, MaxY, MinZ, MaxZ;
 
+        // Streaming fields reserve capacity once. The moving window supplies
+        // live counts, bounds and the initial contents before the first draw.
+        internal MeadowLayout(float pitch, int patches)
+        {
+            if (patches <= 0 || patches > MaxPatches) throw new ArgumentOutOfRangeException(nameof(patches));
+            Pitch = pitch;
+            Patches = new Patch[patches];
+            Roots = new Tuft[patches * Edge * Edge];
+        }
+
         public MeadowLayout(float originX, float originY, float originZ, float yawRadians,
             float width, float length, float rate, float height, int seed, float maxSlopeDegrees,
             MeadowGround ground = null, Func<float, float, float> mask = null)

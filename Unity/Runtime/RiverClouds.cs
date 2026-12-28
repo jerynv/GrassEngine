@@ -161,7 +161,7 @@ namespace GrassEngine
             shader.Dispatch(mapKernel, sky.MapWidth / 8, sky.MapHeight / 8 / ValleyCloudSky.Slices * clock.Count, 1);
         }
 
-        public void Tick(RiverValley settings, ValleyLandscape map, Vector3 origin, Light key, Material water, float dt)
+        public void Tick(RiverValley settings, float yaw, Vector3 origin, Light key, Material water, float dt)
         {
             if (!Sky) Initialize();
             var direction = key ? Direction(-key.transform.forward) : ValleyCloudSky.Daylight;
@@ -181,7 +181,7 @@ namespace GrassEngine
             {
                 density = settings.cloudDensity;
                 erosion = settings.cloudErosion;
-                sky = new ValleyCloudSky(form, map, settings.season, Direction(origin), direction, rgb,
+                sky = new ValleyCloudSky(form, yaw, settings.Climate, settings.season, Direction(origin), direction, rgb,
                     Mathf.Clamp(density, .1f, 2), Mathf.Clamp(erosion, 0, 2));
                 shader.SetVector("_CloudSpan", Vector(sky.Span));
                 shader.SetVector("_CloudOffset", Vector(sky.Offset));

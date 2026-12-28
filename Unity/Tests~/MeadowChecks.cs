@@ -13,7 +13,7 @@ static class MeadowChecks
         if (!ok) throw new Exception(message);
     }
 
-    static void Write<T>(string folder, string name, T[] data) where T : struct
+    internal static void Write<T>(string folder, string name, T[] data) where T : struct
     {
         using var file = File.Create(Path.Combine(folder, name + ".bin"));
         file.Write(MemoryMarshal.AsBytes(data.AsSpan()));
@@ -150,6 +150,12 @@ static class MeadowChecks
             }
         }
         Console.WriteLine("Passed layout, terrain, mask, bounds, LOD edge, tip colour and GPU stride checks.");
-        ValleyChecks.Run(args.Length > 1 ? args[1] : null, args.Length > 2 ? int.Parse(args[2]) : 1337);
+        int seed = args.Length > 2 ? int.Parse(args[2]) : 1337;
+        if (args.Length > 1 && args[1] == "highlands") HighlandChecks.Run("highlands", seed);
+        else
+        {
+            ValleyChecks.Run(args.Length > 1 ? args[1] : null, seed);
+            if (args.Length == 0) HighlandChecks.Run(null, seed);
+        }
     }
 }

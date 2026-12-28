@@ -44,10 +44,14 @@ namespace GrassEngine
 
         public ValleyCloudSky(ValleyCloudForm form, ValleyLandscape map, ValleySeason season,
             Vector3 origin, Vector3 direction, Vector3 color, float density, float erosion)
+            : this(form, map.RangeYaw, map.Climate, season, origin, direction, color, density, erosion) { }
+
+        public ValleyCloudSky(ValleyCloudForm form, float yaw, ValleyClimate climate, ValleySeason season,
+            Vector3 origin, Vector3 direction, Vector3 color, float density, float erosion)
         {
             Span = form.Span;
             Offset = form.Offset;
-            float yaw = map.RangeYaw, s = MathF.Sin(yaw), c = MathF.Cos(yaw);
+            float s = MathF.Sin(yaw), c = MathF.Cos(yaw);
             Basis = new Vector4(c, -s, s, c);
             var forward = new Vector3(s, 0, c);
             Sun = LocalSun(Basis, direction, form.Extinction * density);
@@ -55,7 +59,7 @@ namespace GrassEngine
             Vector3 anchor = forward * form.Distance + Vector3.UnitY * form.Altitude;
             Center = new Vector4(origin + 1000 * anchor, 0);
             Color = new Vector4(color * Direct, .045f);
-            Air = new Vector4((int)season, (int)map.Climate, 1.52f, 1);
+            Air = new Vector4((int)season, (int)climate, 1.52f, 1);
             bool allAround = form.Family == CloudFamily.Mammatus || form.Family == CloudFamily.Stratocumulus ||
                 form.Family == CloudFamily.SeaOfClouds;
             Map = new Vector4(form.Altitude, form.Distance, allAround ? MathF.PI : 1.55f, 0);

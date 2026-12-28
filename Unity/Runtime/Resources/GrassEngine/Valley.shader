@@ -130,6 +130,11 @@ Shader "GrassEngine/ValleySurface"
                     }
                     color *= 0.56 + texel.r * 0.715;
                     translucent = 0.58;
+                    if (_Climate > 7.5)
+                    {
+                        color *= kind > 15 ? half3(.87, .92, .95) : half3(.79, .711, .79);
+                        translucent = .385;
+                    }
                 #else
                     if (kind > 1.5 && kind < 3.5)
                     {

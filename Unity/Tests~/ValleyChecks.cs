@@ -96,7 +96,7 @@ static class ValleyChecks
         }
     }
 
-    static void VerifyMesh(ValleyMesh mesh)
+    internal static void VerifyMesh(ValleyMesh mesh)
     {
         Check(mesh.Indices.Count % 3 == 0, "Triangle packing");
         foreach (var v in mesh.Vertices)
@@ -114,13 +114,13 @@ static class ValleyChecks
         }
     }
 
-    static void WriteList<T>(BinaryWriter file, List<T> list) where T : struct
+    internal static void WriteList<T>(BinaryWriter file, List<T> list) where T : struct
     {
         file.Write(list.Count);
         file.Write(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(list)));
     }
 
-    static void WriteVector(BinaryWriter file, Vector3 vector)
+    internal static void WriteVector(BinaryWriter file, Vector3 vector)
     {
         file.Write(vector.X); file.Write(vector.Y); file.Write(vector.Z);
     }

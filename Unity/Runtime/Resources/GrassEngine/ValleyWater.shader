@@ -4,6 +4,7 @@ Shader "GrassEngine/ValleyWater"
     {
         [NoScaleOffset] _Grain ("Grain", 2D) = "gray" {}
         [NoScaleOffset] _Canopy ("Reflected heights", 2D) = "black" {}
+        [NoScaleOffset] _Shingle ("Loch bed", 2D) = "gray" {}
         [NoScaleOffset] _CloudA ("Cloud keyframe A", 2D) = "black" {}
         [NoScaleOffset] _CloudB ("Cloud keyframe B", 2D) = "black" {}
         _Season ("Season", Float) = 1
@@ -52,6 +53,7 @@ Shader "GrassEngine/ValleyWater"
             #pragma target 4.5
             #pragma vertex ChannelVertex
             #pragma fragment ChannelFragment
+            #pragma multi_compile_local_fragment _ VALLEY_LOCH
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fog
@@ -95,8 +97,15 @@ Shader "GrassEngine/ValleyWater"
                 return reflected;
             }
 
+            #if defined(VALLEY_LOCH)
+                #include "ValleyLoch.hlsl"
+            #endif
+
             half4 ChannelFragment(WaterVaryings i) : SV_Target
             {
+                #if defined(VALLEY_LOCH)
+                    return Loch(i);
+                #else
                 float2 p = i.world.xz;
                 half depth = max(0, i.currentDepth.z);
                 float2 flow = i.currentDepth.xy;
@@ -138,6 +147,7 @@ Shader "GrassEngine/ValleyWater"
                 foam = saturate(foam + rapids * smoothstep(0.39, 0.88, eddy + 0.76 * waves.x));
                 color = lerp(color, half3(0.82, 0.89, 0.92) * light, 0.71 * foam);
                 return half4(Haze(color, i.world, i.fog), 1);
+                #endif
             }
             ENDHLSL
         }

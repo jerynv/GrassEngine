@@ -9,10 +9,11 @@ namespace GrassEngine.Samples
     [AddComponentMenu("Grass Engine/River Valley Demo"), DefaultExecutionOrder(-100)]
     public sealed class RiverValleyDemo : MonoBehaviour
     {
+        public ValleyLandform landform;
         public int seed = 1337;
         public ValleySeason season = ValleySeason.Summer;
         public ValleyView view = ValleyView.RiverBank;
-        [Tooltip("Vertical relief beyond the planted valley. Apply with Rebuild.")]
+        [Tooltip("Relief beyond the original meadow or across the Highlands. Apply with Rebuild.")]
         [Range(0.5f, 1.3f)] public float mountainRelief = 1;
         [Range(0, 2)] public float wind = 1;
         [Header("Clouds")]
@@ -29,7 +30,7 @@ namespace GrassEngine.Samples
         public float cloudTime = 2;
 
         [Header("Flight")]
-        [Tooltip("Follow the main channel upstream. Any manual move cancels the tour.")]
+        [Tooltip("Follow the river or climb the Highland trail. Any manual move cancels the tour.")]
         public bool riverTour;
         [Range(0.5f, 16)] public float speed = 4;
         [Range(0.02f, 0.5f)] public float lookSensitivity = 0.145f;
@@ -54,7 +55,8 @@ namespace GrassEngine.Samples
             Configure();
             go.SetActive(true);
             Debug.Log("River Valley • right-drag to look, WASD to fly, Q/E down/up, Shift to accelerate. " +
-                "T tours the river. 1–4 frame presets. O cycles the mountain views. C looks up. Z changes clouds. Shift+Z restores automatic weather. " +
+                "H switches to or from the Highlands. 1–4 frame the landing, pasture, bracken and ridge there. " +
+                "T follows the river or climbs the trail. O cycles mountain views. C looks up. Z changes clouds. Shift+Z restores automatic weather. " +
                 "Comma and period step the cloud seed. B pauses wind. Space cycles seasons. N/P changes seed. Y visits the next habitat.", this);
         }
 
@@ -69,6 +71,7 @@ namespace GrassEngine.Samples
 
         void Configure()
         {
+            Valley.landform = landform;
             Valley.seed = seed;
             Valley.season = season;
             Valley.view = view == ValleyView.ExistingCamera ? ValleyView.RiverBank : view;
@@ -96,6 +99,13 @@ namespace GrassEngine.Samples
             riverTour = false;
             view = selected;
             if (Valley.view == selected) Valley.ResetView();
+        }
+
+        void SwitchLandscape()
+        {
+            landform = landform == ValleyLandform.Highlands ? ValleyLandform.RiverValley : ValleyLandform.Highlands;
+            riverTour = false;
+            view = ValleyView.RiverBank;
         }
 
         void MountainView()
@@ -147,6 +157,7 @@ namespace GrassEngine.Samples
                     (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed ? 1 : 0);
                 movement.y = (keyboard.eKey.isPressed ? 1 : 0) - (keyboard.qKey.isPressed ? 1 : 0);
                 fast = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
+                if (keyboard.hKey.wasPressedThisFrame) SwitchLandscape();
                 if (keyboard.oKey.wasPressedThisFrame) MountainView();
                 if (keyboard.cKey.wasPressedThisFrame) Preset(ValleyView.Cloudscape);
                 if (keyboard.zKey.wasPressedThisFrame) NextClouds();
@@ -173,6 +184,7 @@ namespace GrassEngine.Samples
                 (Held(KeyCode.S) || Held(KeyCode.DownArrow) ? 1 : 0);
             movement.y = (Held(KeyCode.E) ? 1 : 0) - (Held(KeyCode.Q) ? 1 : 0);
             fast = Held(KeyCode.LeftShift) || Held(KeyCode.RightShift);
+            if (Input.GetKeyDown(KeyCode.H)) SwitchLandscape();
             if (Input.GetKeyDown(KeyCode.O)) MountainView();
             if (Input.GetKeyDown(KeyCode.C)) Preset(ValleyView.Cloudscape);
             if (Input.GetKeyDown(KeyCode.Z)) NextClouds();
@@ -201,7 +213,26 @@ namespace GrassEngine.Samples
             if (!Valley || !Valley.Field || !Valley.Field.viewCamera) return;
             Transform cameraRig = Valley.Field.viewCamera.transform;
             float step = Mathf.Clamp(speed, 0.5f, 16) * Time.deltaTime;
-            if (riverTour)
+            if (riverTour && Valley.IsHighlands)
+            {
+                const float run = RiverValley.TrailEnd - RiverValley.TrailStart;
+                if (!wasTouring)
+                {
+                    progress = Mathf.Clamp01((cameraRig.position.x - origin.x - RiverValley.TrailStart) / run);
+                    if (progress > .99f) progress = 0;
+                }
+                progress = Mathf.Min(1, progress + step * (fast ? 7 : 1) / run);
+                if (Valley.TryHighlandTrail(progress, out var eye) &&
+                    Valley.TryHighlandTrail(progress - .002f, out var previous) &&
+                    Valley.TryHighlandTrail(progress + .006f, out var ahead))
+                {
+                    Vector3 tangent = ahead - previous;
+                    tangent.y *= .74f;
+                    cameraRig.SetPositionAndRotation(eye + Vector3.up * 1.75f, Quaternion.LookRotation(tangent));
+                }
+                if (progress >= 1) riverTour = false;
+            }
+            else if (riverTour)
             {
                 if (!wasTouring) progress = 0.087f;
                 progress += step / RiverValley.Width;
@@ -224,13 +255,24 @@ namespace GrassEngine.Samples
                 }
                 if (movement.sqrMagnitude > 0)
                 {
-                    Vector3 delta = cameraRig.forward * movement.z + cameraRig.right * movement.x +
-                        Vector3.up * movement.y;
+                    Vector3 forward = cameraRig.forward;
+                    float clearance = .31f;
+                    if (Valley.IsHighlands)
+                    {
+                        forward = Vector3.ProjectOnPlane(forward, Vector3.up).normalized;
+                        clearance = 1.75f;
+                    }
+                    Vector3 delta = forward * movement.z + cameraRig.right * movement.x + Vector3.up * movement.y;
                     Vector3 next = cameraRig.position + delta.normalized * step * (fast ? 3.5f : 1);
-                    const float extent = RiverValley.Width * 0.5f - 1;
-                    next.x = Mathf.Clamp(next.x, origin.x - extent, origin.x + extent);
-                    next.z = Mathf.Clamp(next.z, origin.z - extent, origin.z + extent);
-                    if (Valley.TrySurface(next, out float floor)) next.y = Mathf.Max(next.y, floor + 0.31f);
+                    Rect bounds = Valley.GroundBounds;
+                    next.x = Mathf.Clamp(next.x, bounds.xMin + 1, bounds.xMax - 1);
+                    next.z = Mathf.Clamp(next.z, bounds.yMin + 1, bounds.yMax - 1);
+                    if (Valley.TryWalkingSurface(next, out float floor))
+                    {
+                        if (Valley.IsHighlands && Valley.TryWalkingSurface(cameraRig.position, out float previous))
+                            next.y += floor - previous;
+                        next.y = Mathf.Max(next.y, floor + clearance);
+                    }
                     cameraRig.position = next;
                 }
             }

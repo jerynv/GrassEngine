@@ -36,6 +36,8 @@ Preview views use the main or assigned camera and a directional light when avail
 
 The demo selects Unity’s Input System when enabled and otherwise supports the legacy Input Manager. The Inspector also exposes **River Tour**, **Speed**, **Wind**, **Seed**, **View** and **Season**. The tour follows the channel centre and the free camera stays above terrain and water. Trees and rocks are visual scenery, so the free camera can pass through them.
 
+Press **H** for the [Highlands](Highlands.md). The same component and sample controls work there. The following habitat and river measurements apply to the original **River Valley** landform.
+
 ## Different seeds and seasons
 
 A seed changes the channel path, tributary side, relief, stand boundaries, individual plants, atlas artwork and climate. The climate changes moisture, woodland cover, tree preferences and atmospheric haze. Local site conditions still matter. Willows prefer wet banks, the sunny understory gets wildflowers, reeds favour the shoreline, and ferns grow in damp woodland.

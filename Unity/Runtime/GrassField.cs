@@ -48,11 +48,13 @@ namespace GrassEngine
         public int CandidateBlades => TuftCount * MeadowLayout.BladesPerTuft;
 
         MeadowRenderer rendererState;
+        ValleySward sward;
         readonly MeadowTrail trail = new MeadowTrail();
 
         // Runtime procedural fields share the original CPU data. Avoid a texture upload and
         // per-root native readback for a mask that already exists in managed memory.
         internal MeadowGround GeneratedGround { get; set; }
+        internal ValleyHighlands Highlands { get; set; }
         internal Func<float, float, float> GeneratedMask { get; set; }
         internal Material InstanceMaterial => rendererState?.InstanceMaterial;
 
@@ -84,16 +86,24 @@ namespace GrassEngine
                 var terrain = ground ? SampleWindow(ground, p, yaw, size) : GeneratedGround;
                 float height = Mathf.Clamp(bladeHeight, 0.05f, 1.6f);
                 float width = Mathf.Clamp(bladeWidth, 0.003f, 0.05f);
-                var layout = new MeadowLayout(p.x, p.y, p.z, yaw, size.x, size.y,
+                if (Highlands != null)
+                {
+                    sward = new ValleySward(Highlands, new System.Numerics.Vector3(p.x, p.y, p.z),
+                        Mathf.Clamp(tuftsPerMetre, 1, 5), height, Mathf.Clamp(maxSlope, 0, 70));
+                    Camera camera = viewCamera ? viewCamera : Camera.main;
+                    var eye = camera ? camera.transform.position : p;
+                    sward.Move(eye.x, eye.z);
+                }
+                var layout = sward?.Layout ?? new MeadowLayout(p.x, p.y, p.z, yaw, size.x, size.y,
                     Mathf.Clamp(tuftsPerMetre, 1, 12), height, seed, Mathf.Clamp(maxSlope, 0, 70),
                     terrain, densityMask ? (Func<float, float, float>)SampleMask : GeneratedMask);
-                TuftCount = layout.LivingTufts;
+                TuftCount = sward?.Count ?? layout.LivingTufts;
                 PatchCount = layout.Patches.Length;
-                if (TuftCount == 0) return;
+                if (TuftCount == 0 && sward == null) return;
 
                 // Keep a reference even if allocation fails partway through.
                 rendererState = new MeadowRenderer();
-                rendererState.Build(layout, kernel, shader, material, height, width);
+                rendererState.Build(layout, kernel, shader, material, height, width, sward);
             }
             catch (Exception ex)
             {
@@ -136,6 +146,7 @@ namespace GrassEngine
             if (!camera || !camera.isActiveAndEnabled || camera.stereoEnabled ||
                 (camera.cullingMask & (1 << gameObject.layer)) == 0) return;
             rendererState.Submit(this, camera, trail);
+            if (sward != null) TuftCount = sward.Count;
         }
 
         void OnDisable() => Release();
@@ -144,6 +155,7 @@ namespace GrassEngine
         {
             rendererState?.Dispose();
             rendererState = null;
+            sward = null;
             TuftCount = PatchCount = 0;
             trail.Clear();
         }

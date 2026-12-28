@@ -29,6 +29,8 @@ namespace GrassEngine
     [DisallowMultipleComponent, AddComponentMenu("Grass Engine/River Valley")]
     public sealed class RiverValley : MonoBehaviour
     {
+        [Tooltip("River Valley keeps the original 192 m meadow. Highlands builds a traversable lake and mountain pass.")]
+        public ValleyLandform landform;
         [Tooltip("Changing the seed replaces the entire landscape during Play.")]
         public int seed = 1337;
         public ValleySeason season = ValleySeason.Summer;
@@ -40,7 +42,7 @@ namespace GrassEngine
         public bool groundCollision = true;
         [Tooltip("Tufts per metre on each axis. Change with Rebuild.")]
         [Range(1, 5)] public float grassDensity = ValleyLandscape.GrassRate;
-        [Tooltip("Vertical relief beyond the planted valley. Apply with Rebuild.")]
+        [Tooltip("Relief beyond the original meadow or across the Highlands. Apply with Rebuild.")]
         [Range(0.5f, 1.3f)] public float mountainRelief = 1;
         [Range(0, 2)] public float wind = 1;
         [Tooltip("Optional contact at the feet, in the same world coordinates as the meadow.")]
@@ -67,17 +69,36 @@ namespace GrassEngine
         public ValleyReach Reach => map?.Reach ?? ValleyReach.DeepPool;
         public int SnagCount => map?.SnagCount ?? 0;
         public int FallenCount => map?.LogCount ?? 0;
-        public int PlantCount => map?.Census.Count ?? 0;
-        public int TreeCount => map?.TreeCount ?? 0;
-        public int ShrubCount => map?.ShrubCount ?? 0;
-        public int RockCount => map?.RockCount ?? 0;
+        public int PlantCount => highlands?.Census.Count ?? map?.Census.Count ?? 0;
+        public int TreeCount => highlands?.TreeCount ?? map?.TreeCount ?? 0;
+        public int ShrubCount => highlands?.ShrubCount ?? map?.ShrubCount ?? 0;
+        public int RockCount => highlands?.StoneCount ?? map?.RockCount ?? 0;
         public int FlowerPatches => map?.FlowerCount ?? 0;
         public int ReedPatches => map?.ReedCount ?? 0;
-        public int FernCount => map?.FernCount ?? 0;
+        public int FernCount => highlands?.FernCount ?? map?.FernCount ?? 0;
         /// <summary>Find the next signed seed belonging to the next habitat, without building a map.</summary>
         public static int NextHabitat(int seed) => ValleyLandscape.NextHabitat(seed);
 
-        public ValleyClimate Climate => map?.Climate ?? ValleyClimate.MixedForest;
+        public ValleyClimate Climate => highlands != null ? ValleyHighlands.Climate : map?.Climate ?? ValleyClimate.MixedForest;
+        public bool IsHighlands => highlands != null;
+        /// <summary>Horizontal limits of the actual terrain, in world X/Z metres.</summary>
+        public Rect GroundBounds => highlands != null ?
+            Rect.MinMaxRect(origin.x + ValleyHighlands.West, origin.z + ValleyHighlands.South,
+                origin.x + ValleyHighlands.East, origin.z + ValleyHighlands.North) :
+            new Rect(origin.x - Width / 2, origin.z - Width / 2, Width, Width);
+
+        /// <summary>Walk from the landing (0) to the ridge (1). The parameter measures eastward progress.</summary>
+        public bool TryHighlandTrail(float progress, out Vector3 point)
+        {
+            point = default;
+            if (highlands == null || float.IsNaN(progress)) return false;
+            var p = highlands.Route(progress);
+            point = origin + new Vector3(p.X, p.Y, p.Z);
+            return true;
+        }
+
+        public const float TrailStart = ValleyHighlands.Landing;
+        public const float TrailEnd = ValleyHighlands.Ridge;
         public GrassField Field { get; private set; }
         public const float Width = ValleyLandscape.Width;
         /// <summary>Includes the far divide from anywhere in the demo square.</summary>
@@ -87,7 +108,13 @@ namespace GrassEngine
         public bool TryPlant(int index, out ValleyPlant plant)
         {
             plant = default;
-            if (map == null || index < 0 || index >= PlantCount) return false;
+            if (index < 0 || index >= PlantCount) return false;
+            if (highlands != null)
+            {
+                var root = highlands.Census[index];
+                plant = new ValleyPlant(root, origin, highlands.RootSite(root.Root));
+                return true;
+            }
             var p = map.Census[index];
             var site = map.Sites[ValleyLandscape.Nearest(p.Root.Z), ValleyLandscape.Nearest(p.Root.X)];
             plant = new ValleyPlant(p, origin, site);
@@ -100,6 +127,12 @@ namespace GrassEngine
             velocity = default;
             depth = 0;
             Vector3 local = position - origin;
+            if (highlands != null)
+            {
+                if (!highlands.Contains(local.x, local.z)) return false;
+                depth = Mathf.Max(0, -highlands.Elevation(local.x, local.z));
+                return depth > 0;
+            }
             if (map == null || !map.Current(local.x, local.z, out var v, out depth)) return false;
             velocity = new Vector3(v.X, 0, v.Y);
             return true;
@@ -120,10 +153,31 @@ namespace GrassEngine
         {
             worldY = 0;
             Vector3 local = position - origin;
+            if (highlands != null)
+            {
+                if (!highlands.Contains(local.x, local.z)) return false;
+                float y = highlands.Elevation(local.x, local.z);
+                worldY = origin.y + (includeWater ? Mathf.Max(0, y) : y);
+                return true;
+            }
             if (map == null || !(Mathf.Abs(local.x) <= Width * 0.5f && Mathf.Abs(local.z) <= Width * 0.5f))
                 return false;
             float terrain = map.Elevation(local.x, local.z);
             worldY = origin.y + (includeWater ? Mathf.Max(terrain, map.SurfaceWater(local.z)) : terrain);
+            return true;
+        }
+
+        /// <summary>Surface for a walker, also accounting for Highland outcrops
+        /// and stone walls when ground collision is enabled.</summary>
+        public bool TryWalkingSurface(Vector3 position, out float worldY)
+        {
+            if (!TrySurface(position, out worldY)) return false;
+            if (!outcrops) return true;
+            float top = outcrops.bounds.max.y + 1;
+            if (worldY >= top) return true;
+            position.y = top;
+            if (outcrops.Raycast(new Ray(position, Vector3.down), out var hit, top - worldY))
+                worldY = hit.point.y;
             return true;
         }
 
@@ -143,6 +197,8 @@ namespace GrassEngine
         readonly List<Object> generated = new List<Object>(98);
         GameObject scene;
         ValleyLandscape map;
+        ValleyHighlands highlands;
+        MeshCollider outcrops;
         RiverClouds cloudSky;
         CloudFamily litFamily;
         bool skyUnavailable;
@@ -161,7 +217,7 @@ namespace GrassEngine
         ValleyView appliedView;
         ValleySeason appliedSeason;
         float appliedWind;
-        float appliedRange;
+        float appliedRange, cloudYaw;
 
         void OnEnable() => Rebuild();
         void OnDisable() => Release();
@@ -179,9 +235,12 @@ namespace GrassEngine
                 scene = new GameObject("Grass Engine • River Valley " + seed);
                 scene.SetActive(false);
                 scene.transform.position = origin;
-                map = new ValleyLandscape(seed);
+                if (landform == ValleyLandform.Highlands) highlands = new ValleyHighlands(seed, mountainRelief);
+                else map = new ValleyLandscape(seed);
+                cloudYaw = highlands == null ? map.RangeYaw : ValleyHighlands.SkyYaw;
                 BuildMaterials();
-                BuildGeometry();
+                if (highlands != null) BuildHighlands();
+                else BuildGeometry();
                 FrameView();
                 PlantGrass();
                 scene.SetActive(true);
@@ -211,7 +270,7 @@ namespace GrassEngine
 
         void BuildMaterials()
         {
-            var atlas = new ValleyAtlas(seed);
+            var atlas = new ValleyAtlas(seed, highlands != null);
             var leaves = Own(new Texture2D(ValleyAtlas.Width, ValleyAtlas.Height, TextureFormat.RGBA32, true, true)
             {
                 name = "Branch sprays", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear
@@ -234,15 +293,28 @@ namespace GrassEngine
                 material.SetTexture("_Grain", grain);
                 return material;
             }
-            var scree = Own(new Texture2D(ValleyStrata.Size, ValleyStrata.Size, TextureFormat.RGBA32, true, true)
+            ranges = MaterialFor(highlands == null ? "ValleyRanges" : "ValleyHighlands");
+            if (highlands != null)
             {
-                name = "Eroded bedrock", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear
-            });
-            scree.SetPixelData(ValleyStrata.Tile, 0);
-            scree.Apply(true, true);
-            ranges = MaterialFor("ValleyRanges");
-            ranges.SetTexture("_Strata", scree);
-            if (ValleyWoods.Density(map.Climate) > 0)
+                string[] scans = { "Turf", "TurfNormal", "Shingle", "ShingleNormal", "Crag", "CragNormal", "Schist", "Moor" };
+                foreach (string name in scans)
+                {
+                    var scan = Resources.Load<Texture2D>("GrassEngine/Fells/" + name);
+                    if (!scan) throw new InvalidOperationException("Missing Highland texture " + name);
+                    ranges.SetTexture("_" + name, scan);
+                }
+            }
+            else
+            {
+                var scree = Own(new Texture2D(ValleyStrata.Size, ValleyStrata.Size, TextureFormat.RGBA32, true, true)
+                {
+                    name = "Eroded bedrock", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear
+                });
+                scree.SetPixelData(ValleyStrata.Tile, 0);
+                scree.Apply(true, true);
+                ranges.SetTexture("_Strata", scree);
+            }
+            if (highlands == null && ValleyWoods.Density(map.Climate) > 0)
             {
                 var stands = Own(new Texture2D(ValleyWoods.Size * ValleyWoods.Groups, ValleyWoods.Size,
                     TextureFormat.RGBA32, true, true)
@@ -262,13 +334,18 @@ namespace GrassEngine
             foliage.EnableKeyword("VALLEY_LEAVES");
             foliage.renderQueue = (int)RenderQueue.AlphaTest;
             channel = MaterialFor("ValleyWater");
+            if (highlands != null)
+            {
+                channel.EnableKeyword("VALLEY_LOCH");
+                channel.SetTexture("_Shingle", ranges.GetTexture("_Shingle"));
+            }
             channel.SetVector("_CloudMap", Vector4.zero);
             var canopy = Own(new Texture2D(ValleyLandscape.Cells, ValleyLandscape.Cells,
                 TextureFormat.RGBA32, false, true)
             {
                 name = "Reflected terrain and crowns", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
             });
-            canopy.SetPixelData(ValleyGeometry.ReflectionMap(map), 0);
+            canopy.SetPixelData(highlands != null ? highlands.ReflectionMap() : ValleyGeometry.ReflectionMap(map), 0);
             canopy.Apply(false, true);
             channel.SetTexture("_Canopy", canopy);
             atmosphere = MaterialFor("ValleySky");
@@ -345,18 +422,44 @@ namespace GrassEngine
             if (woods) Batch("Timberline", null, grove.FarLeaves, woods, false);
         }
 
+        void BuildHighlands()
+        {
+            var mesh = new ValleyMesh();
+            for (int i = 0; i < ValleyHighlands.TileCount; i++)
+            {
+                highlands.Terrain(i, mesh);
+                Batch("Highland terrain " + i, null, mesh, ranges, true, groundCollision);
+            }
+            var grove = new ValleyGrove();
+            foreach (var stand in highlands.Stands.Values)
+            {
+                highlands.Grove(grove, stand);
+                Batch("Shelter belt", null, grove.Timber, surface);
+                Batch("Crowns and bracken", null, grove.Leaves, foliage);
+            }
+            highlands.Stone(mesh);
+            var rocks = Batch("Outcrops, dykes and shingle", null, mesh, ranges, true, groundCollision);
+            if (groundCollision) outcrops = rocks.GetComponent<MeshCollider>();
+            highlands.Lake(mesh);
+            Batch("Loch", null, mesh, channel, false);
+        }
+
         void PlantGrass()
         {
-            Field = Child("Riparian grass").AddComponent<GrassField>();
-            Field.GeneratedGround = map.Ground(origin.x, origin.y, origin.z);
-            Field.GeneratedMask = map.Mask;
+            Field = Child(highlands == null ? "Riparian grass" : "Highland sward").AddComponent<GrassField>();
+            Field.Highlands = highlands;
+            if (highlands == null)
+            {
+                Field.GeneratedGround = map.Ground(origin.x, origin.y, origin.z);
+                Field.GeneratedMask = map.Mask;
+            }
             Field.seed = seed;
-            Field.size = Vector2.one * ValleyLandscape.Width;
+            Field.size = Vector2.one * (highlands == null ? ValleyLandscape.Width : ValleySward.Distance * 2);
             Field.tuftsPerMetre = Mathf.Clamp(grassDensity, 1, 5);
             Field.bladeHeight = ValleyLandscape.GrassHeight;
             Field.bladeWidth = 0.018f;
-            Field.maxSlope = ValleyLandscape.GrassSlope;
-            Field.drawDistance = 74;
+            Field.maxSlope = highlands == null ? ValleyLandscape.GrassSlope : ValleyHighlands.GrassSlope;
+            Field.drawDistance = highlands == null ? 74 : ValleySward.Distance;
             Field.shadowDistance = 11;
             Field.viewCamera = viewer;
             Field.interactor = interactor;
@@ -397,7 +500,13 @@ namespace GrassEngine
             originalIntensity = sun.intensity;
             originalShadows = sun.shadows;
             sun.type = LightType.Directional;
-            sun.transform.rotation = Quaternion.LookRotation(new Vector3(-0.625f, -0.485f, -0.61f));
+            var direction = new Vector3(-.625f, -.485f, -.61f);
+            if (highlands != null)
+            {
+                var light = ValleyHighlands.Daylight;
+                direction = new Vector3(-light.X, -light.Y, -light.Z);
+            }
+            sun.transform.rotation = Quaternion.LookRotation(direction);
             sun.color = new Color(1, 0.944f, 0.844f);
             sun.intensity = 1.42f;
             sun.shadows = LightShadows.Soft;
@@ -405,11 +514,14 @@ namespace GrassEngine
 
         void PoseCamera()
         {
-            map.Camera(view, out var eye, out var target);
+            System.Numerics.Vector3 eye, target;
+            if (highlands == null) map.Camera(view, out eye, out target);
+            else highlands.Camera(view, out eye, out target);
             var position = new Vector3(eye.X, eye.Y, eye.Z);
             var look = new Vector3(target.X, target.Y, target.Z);
             viewer.transform.SetPositionAndRotation(origin + position, Quaternion.LookRotation(look - position));
-            viewer.fieldOfView = view == ValleyView.Cloudscape ? ValleyCloudSky.Fov : view == ValleyView.Watershed ? 57 :
+            viewer.fieldOfView = highlands != null ? ValleyHighlands.Fov(view) :
+                view == ValleyView.Cloudscape ? ValleyCloudSky.Fov : view == ValleyView.Watershed ? 57 :
                 view == ValleyView.NorthFace ? 26 : view == ValleyView.HighPass ? 44 : 51;
         }
 
@@ -434,7 +546,7 @@ namespace GrassEngine
             }
             try
             {
-                cloudSky.Tick(this, map, origin, preview ? sun : RenderSettings.sun, channel, dt);
+                cloudSky.Tick(this, cloudYaw, origin, preview ? sun : RenderSettings.sun, channel, dt);
                 if (RenderSettings.skybox == (preview ? atmosphere : originalSky))
                     RenderSettings.skybox = cloudSky.Sky;
             }
@@ -468,7 +580,7 @@ namespace GrassEngine
             {
                 material.SetFloat("_Season", (float)season);
                 material.SetFloat("_Gust", strength);
-                material.SetFloat("_Climate", (float)map.Climate);
+                material.SetFloat("_Climate", highlands != null ? 8 : (float)map.Climate);
             }
             Weather(surface);
             Weather(ranges);
@@ -477,7 +589,7 @@ namespace GrassEngine
             Weather(channel);
             Weather(atmosphere);
             appliedRange = Field.drawDistance;
-            float inverseRange = 1 / Mathf.Max(1, appliedRange);
+            float inverseRange = 1 / Mathf.Max(1, highlands != null ? Mathf.Min(ValleySward.Distance, appliedRange) : appliedRange);
             surface.SetFloat("_CoverRange", inverseRange);
             ranges.SetFloat("_CoverRange", inverseRange);
             Field.windStrength = 0.24f * strength;
@@ -486,6 +598,12 @@ namespace GrassEngine
             Color root = new Color(0.135f, 0.205f, 0.058f);
             Color tip = new Color(0.53f, 0.65f, 0.23f);
             Color dry = new Color(0.77f, 0.65f, 0.34f);
+            if (highlands != null)
+            {
+                root = new Color(.157f, .168f, .078f);
+                tip = new Color(.478f, .539f, .237f);
+                dry = new Color(.729f, .548f, .299f);
+            }
             if (season == ValleySeason.Spring)
             {
                 tip = new Color(0.59f, 0.75f, 0.268f);
@@ -510,9 +628,9 @@ namespace GrassEngine
 
         void Update()
         {
-            if (map == null) return;
+            if (map == null && highlands == null) return;
             bool usePreview = view != ValleyView.ExistingCamera;
-            if (seed != appliedSeed || usePreview != preview)
+            if (seed != appliedSeed || usePreview != preview || (landform == ValleyLandform.Highlands) != IsHighlands)
             {
                 Rebuild();
                 return;
@@ -556,6 +674,8 @@ namespace GrassEngine
             litFamily = CloudFamily.Automatic;
             skyUnavailable = false;
             map = null;
+            highlands = null;
+            outcrops = null;
             appliedGrass = null;
             woods = null;
             borrowedCamera = borrowedSun = preview = false;

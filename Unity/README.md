@@ -1,6 +1,6 @@
 # Grass Engine for Unity 6 URP
 
-The package includes a river valley and a meadow. Both use a single non-XR Game camera in desktop URP and require compute shaders, instancing and indirect draws.
+The package includes a river valley, a walkable Highland loch and a meadow. They use a single non-XR Game camera in desktop URP and require compute shaders, instancing and indirect draws.
 
 ## Explore the river valley
 
@@ -8,9 +8,15 @@ The package includes a river valley and a meadow. Both use a single non-XR Game 
 2. Import **River Valley** in the package’s Samples tab. Create an empty GameObject in a new empty scene, add **Grass Engine → River Valley Demo** and press Play.
 3. Focus the Game view and press **C** to see the clouds over the mountains. **Z** steps through eight cloud families and the original sky. **Comma** and **period** change the cloud seed. **B** pauses wind. **Shift+Z** restores automatic weather. **Space** changes the season.
 
+Press **H** to switch to the [Highlands](Documentation~/Highlands.md). **1–4** take you from the lakeshore to the pasture, the bracken slope and the rocky ridge. **T** walks the trail. Use **WASD** to explore on foot.
+
+![The trail overlooking the Highland loch, standalone Metal test](Documentation~/highlands-pasture.webp)
+
+The turf, gravel and rock maps come from [Poly Haven](https://polyhaven.com/) under CC0. See the [material credits](Third%20Party%20Notices.md#highland-terrain).
+
 ![A summer cumulus above the valley, landscape seed 1337 and weather seed 18](Documentation~/cloud-cumulus.png)
 
-Right-drag to look, use **WASD** to fly, **Q/E** to descend or rise and **Shift** to accelerate. **O** cycles through three mountain views and **T** follows the river. Press **1–4** for the bank, watershed, flower patches or upper river. **N/P** changes the seed and **Y** jumps to the next habitat.
+In the original river valley, right-drag to look, use **WASD** to fly, **Q/E** to descend or rise and **Shift** to accelerate. **O** cycles through three mountain views and **T** follows the river. Press **1–4** for the bank, watershed, flower patches or upper river. **N/P** changes the seed and **Y** jumps to the next habitat.
 
 To keep the landscape and change the sky, turn off **Follow Landscape Seed** and set **Weather Seed**. The [cloud guide](Documentation~/Clouds.md) covers the [Cloud Lab](https://github.com/lovisdotio/cloud-lab) port, animation and GPU cost.
 

@@ -141,3 +141,21 @@ python3 "$GRASS_PACKAGE/Tests~/Metal/measure_ranges.py" mountains-gpu.csv
 ```
 
 The CPU comparison builds the previous and current geometry in one .NET process, each with its own namespace. The GPU comparison uses the same camera matrices, render targets and season for all treatments. It reads the exported dense control from `valley/dense.bin`. Each command buffer contains 24 complete forward passes, including clear and resolve. See [measurements and limitations](../Documentation~/MountainRanges.md).
+
+## Highlands
+
+In the same scratch directory as `ValleyProbe`, use the literal fixture name `highlands`. The generator writes the four cameras, rolling grass windows, lake, vegetation, stone, land and clouds. Use the current `valley.py` build so the `Fells` directory contains the packaged 1K JPEGs.
+
+```sh
+HIGHLANDS_SWEEP=128 dotnet run --project "$GRASS_PACKAGE/Tests~/MeadowChecks.csproj" \
+  -c Release -- fixture highlands 1337
+python3 "$GRASS_PACKAGE/Tests~/Metal/highlands.py" --time
+```
+
+Omit the environment variable for the short run. The optional sweep covers the signed seed range and relief values of 0.5, 1 and 1.3. The `HIGHLAND` row reports seed, relief, summit height, accumulated ascent, route length, steepest sampled rise/run, its X, then tree, shrub and fern counts. The `SWARD` row reports root slots, patch slots, median and p95 CPU milliseconds, mean dirty bytes per move and total measured managed allocation. Timings cover 240 moves along the trail after 16 warmups and exclude Unity's buffer upload.
+
+Without `--time`, the script still renders each stop and compares the selective terrain shader with the all-layer version. The four `highlands-*.png` images use summer, weather family 0 and time 2. For another season or family use `./ValleyProbe 3 3 winter-ridge.png --highlands-check 3 2`. The first two arguments are season and camera, each zero-based. Cameras 0–3 match the demo's 1–4 stops.
+
+The timing option writes `highlands-cost.csv` with paired GPU timings. It runs six warm-up pairs and 36 measured pairs per camera, alternating order. Each sample averages eight terrain draws with all ground and stone batches, depth testing, a precomputed directional shadow map and a 4× MSAA resolve. Compare those draws only. Water, sky, vegetation, shadow rendering and Unity's frustum culling are excluded.
+
+For the [recorded timings](../Documentation~/highlands-metal.csv) we ran the script twice from the bank, saving each CSV separately, then once with `--time --reverse` from the ridge. That option writes `highlands-reverse-cost.csv`. Pool all 108 block means per stop from the three runs. The table uses the median and nearest-rank 95th percentile for each treatment.

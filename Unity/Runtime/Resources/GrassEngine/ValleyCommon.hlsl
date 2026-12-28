@@ -62,8 +62,26 @@ half3 ValleySoil(half3 color, half3 n, float3 world, half kind, float bank, half
     return color;
 }
 
+// Light spreads through a shallow layer of warm mist above the loch.
+// High ridges pierce it, so they remain legible across the water.
+half3 HighlandAir(half3 color, float3 world, float height, half fog)
+{
+    float3 ray = world - _WorldSpaceCameraPos;
+    float d = max(.01, length(ray));
+    half sunward = saturate(dot(ray / d, GetMainLight().direction));
+    half scatter = sunward * sunward * sunward * sunward;
+    float base = height - ray.y;
+    float air = .5 * (exp2(-max(0, base) * .0029) + exp2(-max(0, height) * .0029));
+    float extinction = (.000092 + air * .000187) * (.77 + .67 * scatter);
+    float opacity = 1 - exp2(-max(0, d - 12) * extinction - max(0, d - 4800) * .00026);
+    half3 mist = lerp(half3(.321, .406, .516), half3(.865, .751, .624), scatter);
+    mist = lerp(mist, half3(.692, .742, .79), .62 * step(2.5, _Season));
+    return MixFog(lerp(color, mist, opacity), fog);
+}
+
 half3 Haze(half3 color, float3 world, half fog)
 {
+    if (_Climate > 7.5) return HighlandAir(color, world, world.y - GetObjectToWorldMatrix()._m13, fog);
     float d = distance(world, _WorldSpaceCameraPos);
     half mist = _Climate < 0.5 ? 0.00336 : _Climate < 1.5 ? 0.00264 :
         _Climate < 2.5 ? 0.00475 : abs(_Climate - 6) < 0.5 ? 0.0081 : 0.00247;

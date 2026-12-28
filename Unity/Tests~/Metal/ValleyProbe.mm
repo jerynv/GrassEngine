@@ -4,10 +4,14 @@
 #include "MetalProbe.mm"
 #undef main
 #include "RangeCost.hpp"
+#include "HighlandCost.hpp"
+
+static bool highlands = false;
 
 static id<MTLFunction> variant(NSString *entry, bool leaves, bool shade = false, bool direct = false) {
-    if (!leaves && !shade && !direct) return shader(entry);
-    NSString *file = [NSString stringWithFormat:@"%@%@%@.metal", entry, leaves ? @"Leaves" : @"", shade ? @"Shade" : @""];
+    bool lake = highlands && [entry isEqualToString:@"ChannelFragment"];
+    if (!leaves && !shade && !direct && !lake) return shader(entry);
+    NSString *file = [NSString stringWithFormat:@"%@%@%@.metal", entry, lake ? @"Loch" : leaves ? @"Leaves" : @"", shade ? @"Shade" : @""];
     if (direct) file = [entry stringByAppendingString:@"Direct.metal"];
     NSString *source = [NSString stringWithContentsOfFile:file encoding:NSUTF8StringEncoding error:nil];
     NSError *error = nil;
@@ -19,7 +23,7 @@ static id<MTLFunction> variant(NSString *entry, bool leaves, bool shade = false,
 }
 
 static Buffer input(NSString *name) {
-    NSData *data = [NSData dataWithContentsOfFile:[@"valley/" stringByAppendingString:name]];
+    NSData *data = [NSData dataWithContentsOfFile:[(highlands ? @"highlands/" : @"valley/") stringByAppendingString:name]];
     require(data.length > 0, "missing valley fixture");
     return [device newBufferWithBytes:data.bytes length:data.length options:MTLResourceStorageModeShared];
 }
@@ -40,10 +44,43 @@ static id<MTLTexture> imageMap(NSString *name, int edge, bool rgba, id<MTLBlitCo
     return texture;
 }
 
+// Import the packaged JPEG channels straight into a mipmapped UNorm map.
+// The shader handles the DirectX normals and lighting conversion. The probe
+// omits platform-specific texture compression used by a Unity build.
+static id<MTLTexture> scanMap(NSString *name, id<MTLBlitCommandEncoder> blit) {
+    auto path = [NSString stringWithFormat:@"Fells/%@.jpg", name];
+    auto url = [NSURL fileURLWithPath:path];
+    auto source = CGImageSourceCreateWithURL((__bridge CFURLRef)url, nullptr);
+    require(source != nullptr, "missing scan");
+    auto image = CGImageSourceCreateImageAtIndex(source, 0, nullptr);
+    constexpr size_t edge = 1024, row = edge * 4;
+    require(image && CGImageGetWidth(image) == edge && CGImageGetHeight(image) == edge, "wrong scan resolution");
+    auto space = CGColorSpaceCreateDeviceRGB();
+    auto draw = CGBitmapContextCreate(nullptr, edge, edge, 8, row, space, kCGImageAlphaNoneSkipLast);
+    require(draw != nullptr, "cannot decode scan");
+    CGContextTranslateCTM(draw, 0, edge);
+    CGContextScaleCTM(draw, 1, -1);
+    CGContextDrawImage(draw, CGRectMake(0, 0, edge, edge), image);
+    auto descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
+        width:edge height:edge mipmapped:YES];
+    descriptor.storageMode = MTLStorageModeShared;
+    descriptor.usage = MTLTextureUsageShaderRead;
+    auto texture = [device newTextureWithDescriptor:descriptor];
+    [texture replaceRegion:MTLRegionMake2D(0, 0, edge, edge) mipmapLevel:0
+        withBytes:CGBitmapContextGetData(draw) bytesPerRow:row];
+    [blit generateMipmapsForTexture:texture];
+    CGContextRelease(draw);
+    CGColorSpaceRelease(space);
+    CGImageRelease(image);
+    CFRelease(source);
+    return texture;
+}
+
 #include "CloudProbe.hpp"
 
-static auto sampler(bool clamp) {
+static auto sampler(bool clamp, int aniso = 1) {
     auto descriptor = [MTLSamplerDescriptor new];
+    descriptor.maxAnisotropy = aniso;
     descriptor.sAddressMode = descriptor.tAddressMode = clamp ? MTLSamplerAddressModeClampToEdge : MTLSamplerAddressModeRepeat;
     descriptor.minFilter = descriptor.magFilter = MTLSamplerMinMagFilterLinear;
     descriptor.mipFilter = MTLSamplerMipFilterLinear;
@@ -53,13 +90,15 @@ static auto sampler(bool clamp) {
 int main(int argc, char **argv) {
     @autoreleasepool {
         require(argc >= 4 && argc <= 7, "usage: ./ValleyProbe season(0-3) camera(0-8) output.png "
-            "[--hard|--previous|--ranges|--cloud[-direct|-slices|-blend|-shift|-season|-rotate|-hold|-cost] kind(0-7) [seconds]]");
+            "[--hard|--previous|--ranges|--highlands[-check|-cost]|--cloud[-direct|-slices|-blend|-shift|-season|-rotate|-hold|-cost] kind(0-7) [seconds]]");
         auto option = [&](const char *name) { return argc >= 6 && strcmp(argv[4], name) == 0; };
         bool cloudCost = option("--cloud-cost"), direct = option("--cloud-direct");
         bool slices = option("--cloud-slices"), interpolate = option("--cloud-blend");
         bool shift = option("--cloud-shift"), seasonOnly = option("--cloud-season");
         bool rotate = option("--cloud-rotate"), hold = option("--cloud-hold");
-        bool clouds = cloudCost || direct || slices || interpolate || shift || seasonOnly ||
+        bool hillCost = option("--highlands-cost"), hillCheck = option("--highlands-check");
+        highlands = hillCost || hillCheck || option("--highlands");
+        bool clouds = highlands || cloudCost || direct || slices || interpolate || shift || seasonOnly ||
             rotate || hold || option("--cloud");
         int kind = clouds ? atoi(argv[5]) : 0;
         require(kind >= 0 && kind < 8, "invalid family");
@@ -68,7 +107,7 @@ int main(int argc, char **argv) {
         bool profile = argc == 5 && strcmp(argv[4], "--ranges") == 0;
         require(argc == 4 || hard || previous || profile || clouds, "invalid comparison option");
         int season = atoi(argv[1]), camera = atoi(argv[2]);
-        require(season >= 0 && season <= 3 && camera >= 0 && camera <= 8, "invalid season or view");
+        require(season >= 0 && season <= 3 && camera >= 0 && camera <= (highlands ? 3 : 8), "invalid season or view");
         device = MTLCreateSystemDefaultDevice();
         require(device != nil, "No Metal device");
         queue = [device newCommandQueue];
@@ -95,12 +134,14 @@ int main(int argc, char **argv) {
                 variant(name, true);
             }
 
-        Buffer world = input(previous ? @"previous.bin" : @"scene.bin"), patches = input(@"patches.bin"), roots = input(@"roots.bin");
+        Buffer world = input(previous ? @"previous.bin" : @"scene.bin");
+        Buffer patches = input(highlands ? [NSString stringWithFormat:@"patches%d.bin", camera] : @"patches.bin");
+        Buffer roots = input(highlands ? [NSString stringWithFormat:@"roots%d.bin", camera] : @"roots.bin");
         unsigned n = (unsigned)(roots.length / 32), patchCount = (unsigned)(patches.length / 16);
-        require(n == 518400 && patchCount == 8100 && world.length > 100, "invalid fixture dimensions");
+        require(n == patchCount * 64 && patchCount == (highlands ? 3844 : 8100) && world.length > 100, "invalid fixture dimensions");
         auto cameraData = (float *)world.contents + std::min(camera, 3) * 6;
         Buffer views = input(@"views.bin");
-        require(views.length == 3 * 6 * sizeof(float), "invalid mountain camera data");
+        require(views.length == (highlands ? 7 : 18) * sizeof(float), "invalid mountain camera data");
         if (camera >= 5) cameraData = (float *)views.contents + (camera - 5) * 6;
         Buffer cloudView = nil;
         if (clouds || camera == 8) {
@@ -117,11 +158,11 @@ int main(int argc, char **argv) {
         V3 forward = simd_normalize(target - eye);
         V3 right = simd_normalize(simd_cross(V3{0, 1, 0}, forward));
         V3 up = simd_cross(forward, right);
-        float fov = camera == 8 ? cameraData[6] : camera == 1 ? 57.f : camera == 6 ? 26.f : camera == 7 ? 44.f : 51.f;
+        float fov = highlands ? ((float *)views.contents)[3 + camera] : camera == 8 ? cameraData[6] : camera == 1 ? 57.f : camera == 6 ? 26.f : camera == 7 ? 44.f : 51.f;
         float fy = 1.f / tanf(fov * float(M_PI / 360.)), fx = fy * height / width;
         Scene scene = {};
         scene.patches = patchCount;
-        scene.viewer = v4(eye, 74);
+        scene.viewer = v4(eye, highlands ? 56 : 74);
         scene.forward = v4(forward, 0.5f * height * fy);
         scene.planes[0] = plane(forward + fx * right, eye);
         scene.planes[1] = plane(forward - fx * right, eye);
@@ -137,6 +178,10 @@ int main(int argc, char **argv) {
         Globals globals = {};
         globals.eye = v4(eye, 1);
         globals.sun = v4(simd_normalize(V3{0.625f, 0.485f, 0.61f}), 0);
+        if (highlands) {
+            float *s = (float *)views.contents;
+            globals.sun = {s[0], s[1], s[2], 0};
+        }
         globals.color = {1.42f, 1.246f, 0.969f, 1};
         V4 clock = {time / 20, time, 2 * time, 3 * time};
         memcpy((char *)&globals + 240, &clock, sizeof(clock));
@@ -153,12 +198,20 @@ int main(int argc, char **argv) {
         light.sh[0] = {0, 0.07f, 0, 0.24f};
         light.sh[1] = {0, 0.12f, 0, 0.30f};
         light.sh[2] = {0, 0.17f, 0, 0.40f};
-        V4 weather = {(float)season, 1, (float)((int *)world.contents)[24], hard ? 0.f : 1.f / 74};
+        V4 weather = {(float)season, 1, (float)((int *)world.contents)[24], hard ? 0.f : 1.f / scene.viewer.w};
         auto cb = [queue commandBuffer];
         auto blit = [cb blitCommandEncoder];
         auto leaves = imageMap(@"atlas.bin", 1024, true, blit);
-        auto woods = imageMap(@"woods.bin", 128, true, blit);
-        auto strata = imageMap(@"strata.bin", 128, true, blit);
+        auto woods = highlands ? nil : imageMap(@"woods.bin", 128, true, blit);
+        auto strata = highlands ? nil : imageMap(@"strata.bin", 128, true, blit);
+        id<MTLTexture> scans[8];
+        if (highlands) {
+            int k = 0;
+            for (NSString *name in @[@"Turf", @"TurfNormal", @"Shingle", @"ShingleNormal",
+                                     @"Crag", @"CragNormal", @"Schist", @"Moor"])
+                scans[k++] = scanMap(name, blit);
+        }
+        auto terrainSampler = sampler(false, 2);
         auto grain = imageMap(@"noise.bin", 256, false, blit);
         auto canopy = imageMap(@"reflection.bin", 512, true, blit);
         auto clamp = sampler(true), repeat = sampler(false);
@@ -272,7 +325,8 @@ int main(int argc, char **argv) {
         };
         id<MTLRenderPipelineState> stages[5] = {makePipeline(@"Surface", false, 0),
             makePipeline(@"Surface", true, 0), makePipeline(@"Channel", false, 0),
-            makePipeline(@"Range", false, 4), makePipeline(@"Range", true, 4)};
+            highlands ? makePipeline(@"Fell", false, 0) : makePipeline(@"Range", false, 4),
+            highlands ? nil : makePipeline(@"Range", true, 4)};
         auto air = makePipeline(clouds ? @"Cloud" : @"Atmosphere", false, 2, direct), meadow = makePipeline(@"Grass", false, 1);
         auto depthConfig = [MTLDepthStencilDescriptor new];
         depthConfig.depthCompareFunction = MTLCompareFunctionLessEqual;
@@ -289,6 +343,11 @@ int main(int argc, char **argv) {
         V3 lightUp = simd_cross(lightDir, lightRight);
         caster.vp = simd_transpose(Matrix{v4(lightRight / 144.f, 0), v4(lightUp / 144.f, 0),
             v4(lightDir / 390.f, .5f), V4{0,0,0,1}});
+        if (highlands) {
+            auto shift = matrix_identity_float4x4;
+            shift.columns[3] = v4(-eye, 1);
+            caster.vp = simd_mul(caster.vp, shift);
+        }
         V4 bias = {-.058f, -.062f, 1, 0};
         memcpy((char *)&caster + 2064, &bias, 16);
         memcpy((char *)&caster + 2080, &globals.sun, 16);
@@ -338,12 +397,26 @@ int main(int argc, char **argv) {
                 cursor += vertices * 40;
                 unsigned count = read();
                 require(kind < 5 && cursor + 4 * count <= world.length && count % 3 == 0, "invalid scene batch");
-                if (shadow && kind >= 2) break;
+                if (shadow && kind == 2) break;
                 if (count > 0) {
-                    [encoder setRenderPipelineState:shadow ? depthPipes[kind] : stages[kind]];
+                    [encoder setRenderPipelineState:shadow ? depthPipes[kind == 1] : stages[kind]];
                     [encoder setVertexBuffer:world offset:vertexOffset atIndex:5];
                     if (!shadow) {
-                        if (kind >= 3) {
+                        if (highlands) {
+                            [encoder setCullMode:kind == 3 ? MTLCullModeBack : MTLCullModeNone];
+                            [encoder setFragmentTexture:kind == 1 ? leaves : grain atIndex:1];
+                            [encoder setFragmentSamplerState:kind == 1 ? clamp : repeat atIndex:1];
+                            if (kind == 3) {
+                                [encoder setFragmentTextures:scans withRange:NSMakeRange(2, 8)];
+                                [encoder setFragmentSamplerState:terrainSampler atIndex:2];
+                            } else if (kind == 2) {
+                                [encoder setFragmentTexture:cloud.maps[0] atIndex:2];
+                                [encoder setFragmentTexture:cloud.maps[0] atIndex:3];
+                                [encoder setFragmentTexture:canopy atIndex:4];
+                                [encoder setFragmentTexture:scans[2] atIndex:5];
+                                [encoder setFragmentSamplerState:cloud.atlas atIndex:2];
+                            }
+                        } else if (kind >= 3) {
                             [encoder setCullMode:MTLCullModeBack];
                             [encoder setFragmentBytes:&weather length:sizeof(weather) atIndex:2];
                             [encoder setFragmentTexture:kind == 3 ? grain : woods atIndex:0];
@@ -430,6 +503,11 @@ int main(int argc, char **argv) {
             return V4{linear(r), linear(g), linear(b), 1};
         };
         V4 material[4] = {rgb(.135f,.205f,.058f), rgb(.53f,.65f,.23f), rgb(.77f,.65f,.34f), {.44f,0,0,0}};
+        if (highlands) {
+            material[0] = rgb(.157f,.168f,.078f);
+            material[1] = rgb(.478f,.539f,.237f);
+            material[2] = rgb(.729f,.548f,.299f);
+        }
         if (season == 0) {
             material[1] = rgb(.59f,.75f,.268f); material[2] = rgb(.644f,.71f,.312f);
         } else if (season == 2) {
@@ -492,6 +570,27 @@ int main(int argc, char **argv) {
                 }
                 [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
                 [e endEncoding];
+            });
+        }
+        if (hillCheck || hillCost) {
+            auto allLayers = makePipeline(@"Fell", false, 0, true);
+            measureHighlands(world, rp, image, camera, hillCost, [&](id<MTLRenderCommandEncoder> e, bool full) {
+                [e setFrontFacingWinding:MTLWindingClockwise];
+                [e setCullMode:MTLCullModeBack];
+                [e setDepthStencilState:depthState];
+                [e setRenderPipelineState:full ? allLayers : stages[3]];
+                [e setVertexBytes:&globals length:sizeof(globals) atIndex:0];
+                [e setVertexBytes:&light length:sizeof(light) atIndex:1];
+                [e setFragmentBytes:&globals length:sizeof(globals) atIndex:0];
+                [e setFragmentBytes:&light length:sizeof(light) atIndex:1];
+                [e setFragmentBytes:&shadows length:sizeof(shadows) atIndex:2];
+                [e setFragmentBytes:&weather length:sizeof(weather) atIndex:3];
+                [e setFragmentTexture:shadowTexture atIndex:0];
+                [e setFragmentSamplerState:shadowSampler atIndex:0];
+                [e setFragmentTexture:grain atIndex:1];
+                [e setFragmentSamplerState:repeat atIndex:1];
+                [e setFragmentTextures:scans withRange:NSMakeRange(2, 8)];
+                [e setFragmentSamplerState:terrainSampler atIndex:2];
             });
         }
         if (profile) {

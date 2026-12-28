@@ -5,7 +5,8 @@ using Object = UnityEngine.Object;
 
 namespace GrassEngine
 {
-    // One set of buffers per field. All per-frame writes are fixed-size camera and trail uniforms.
+    // Static fields only update camera and trail uniforms. A moving highland
+    // field also updates blocks that enter its cache beyond the visible range.
     internal sealed class MeadowRenderer : IDisposable
     {
         const int Near = 0, Mid = 1, Far = 2, Shadow = 3;
@@ -43,10 +44,14 @@ namespace GrassEngine
         int patchKernel, tuftKernel, groupCount;
         float radius;
         Bounds bounds;
+        ValleySward sward;
+        Action<MeadowLayout, int, int> write;
 
         public void Build(MeadowLayout layout, ComputeShader kernels, Shader shader,
-            Material source, float height, float width)
+            Material source, float height, float width, ValleySward moving = null)
         {
+            sward = moving;
+            if (sward != null) write = WriteBlocks;
             compute = Object.Instantiate(kernels);
             compute.hideFlags = HideFlags.HideAndDontSave;
             patchKernel = compute.FindKernel("CullPatches");
@@ -59,9 +64,13 @@ namespace GrassEngine
             // Root offsets follow the terrain tangent. Allow gradients up to tan(70 degrees),
             // the full moving crown and the widest far blade under any legal configuration.
             radius = 3 * height + 1.5f * layout.Pitch + 2 * width + 0.02f;
-            bounds.SetMinMax(new Vector3(layout.MinX, layout.MinY, layout.MinZ),
-                new Vector3(layout.MaxX, layout.MaxY, layout.MaxZ));
-            bounds.Expand(2 * radius);
+            if (sward == null)
+            {
+                bounds.SetMinMax(new Vector3(layout.MinX, layout.MinY, layout.MinZ),
+                    new Vector3(layout.MaxX, layout.MaxY, layout.MaxZ));
+                bounds.Expand(2 * radius);
+            }
+            else UpdateBounds();
 
             int count = layout.Roots.Length;
             roots = new GraphicsBuffer(GraphicsBuffer.Target.Structured, count, 32);
@@ -105,7 +114,7 @@ namespace GrassEngine
 
             void SetupDraw(int slot, string name, float compensation)
             {
-                lists[slot] = new GraphicsBuffer(GraphicsBuffer.Target.Append, layout.LivingTufts, 4);
+                lists[slot] = new GraphicsBuffer(GraphicsBuffer.Target.Append, sward == null ? layout.LivingTufts : count, 4);
                 compute.SetBuffer(tuftKernel, name, lists[slot]);
                 draws[slot] = new GraphicsBuffer(GraphicsBuffer.Target.IndirectArguments, 1,
                     GraphicsBuffer.IndirectDrawIndexedArgs.size);
@@ -143,10 +152,31 @@ namespace GrassEngine
             return mesh;
         }
 
+        void WriteBlocks(MeadowLayout layout, int first, int count)
+        {
+            const int lanes = MeadowLayout.Edge * MeadowLayout.Edge;
+            patches.SetData(layout.Patches, first, first, count);
+            roots.SetData(layout.Roots, first * lanes, first * lanes, count * lanes);
+        }
+
+        void UpdateBounds()
+        {
+            var lo = sward.Low;
+            var hi = sward.High;
+            bounds.SetMinMax(new Vector3(lo.X, lo.Y, lo.Z), new Vector3(hi.X, hi.Y, hi.Z));
+            bounds.Expand(2 * radius);
+        }
+
         public void Submit(GrassField field, Camera camera, MeadowTrail trail)
         {
             float distance = Mathf.Max(1, field.drawDistance);
             Vector3 eye = camera.transform.position;
+            if (sward != null)
+            {
+                if (sward.Move(eye.x, eye.z, write)) UpdateBounds();
+                if (sward.Count == 0) return;
+                distance = Mathf.Min(distance, ValleySward.Distance);
+            }
             if (bounds.SqrDistance(eye) > distance * distance) return;
             float shadows = Mathf.Clamp(field.shadowDistance, 0, distance * 0.8f);
             GeometryUtility.CalculateFrustumPlanes(camera, planes);
@@ -191,6 +221,7 @@ namespace GrassEngine
                 camera = camera, worldBounds = bounds, layer = field.gameObject.layer,
                 receiveShadows = true, motionVectorMode = MotionVectorGenerationMode.Object
             };
+            int prior = tag > 1 && (sward == null || sward.KeepMotion) ? tag - 1 : -1;
             for (int slot = Near; slot <= (shadows > 0 ? Shadow : Far); slot++)
             {
                 // Unity 6 indexed indirect arguments place instanceCount after indexCountPerInstance.
@@ -200,7 +231,7 @@ namespace GrassEngine
                 block.SetBuffer(PreviousMotion, previous);
                 block.SetBuffer(Blend, shape);
                 block.SetBuffer(PreviousBlend, previousShape);
-                block.SetFloat(PreviousTag, tag > 1 ? tag - 1 : -1);
+                block.SetFloat(PreviousTag, prior);
                 rp.matProps = block;
                 rp.shadowCastingMode = slot == Shadow ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.Off;
                 Graphics.RenderMeshIndirect(rp, meshes[slot == Shadow ? Mid : slot], draws[slot]);
