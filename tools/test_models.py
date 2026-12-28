@@ -1,0 +1,39 @@
+"""Run the portable C++ generation fixtures without starting Unreal."""
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--seeds', type=int, default=512, help='Extra drainage and habitat trials, 0 to skip')
+    cli.add_argument('--sanitize', action='store_true', help='Use AddressSanitizer and UndefinedBehaviorSanitizer')
+    cli.add_argument('--compiler', default=os.environ.get('CXX', 'clang++'))
+    args = cli.parse_args()
+    if args.seeds < 0:
+        cli.error('Use a nonnegative seed count')
+    include = ROOT/'Unreal/GrassEngine/Source/GrassEngine/Public'
+    # Match UnrealBuildTool's precise Clang mode. Fusing the scatter or slope
+    # calculation can move a few roots across placement thresholds.
+    flags = [args.compiler, '-std=c++17', '-ffp-contract=off',
+             '-Wall', '-Wextra', '-Wshadow', '-Werror', '-pedantic', '-I', include]
+    if args.sanitize:
+        flags.extend(['-g', '-O1', '-fno-omit-frame-pointer', '-fsanitize=address,undefined', '-fno-sanitize-recover=all'])
+    else:
+        flags.append('-O3')
+    with tempfile.TemporaryDirectory(prefix='GrassFixtures-') as stage:
+        for target in ('model', 'transition', 'cover', 'herbs', 'botany', 'valley'):
+            path = Path(stage)/target
+            subprocess.run([*flags, ROOT/'tests'/f'{target}.cpp', '-o', path], check=True)
+            subprocess.run([path], check=True)
+            if target == 'valley' and args.seeds:
+                subprocess.run([path, str(args.seeds)], check=True)
+            print('PASS', target, flush=True)
+
+
+if __name__ == '__main__':
+    main()

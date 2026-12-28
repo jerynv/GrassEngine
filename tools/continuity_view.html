@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Grass Engine 0.3.1 · Riverbank and detail transitions</title>
+<!--LOCAL-->
+<style>
+*{box-sizing:border-box}body{color:var(--foreground);font:14px/1.45 var(--font-sans,system-ui,sans-serif)}
+[hidden]{display:none!important}button,input{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+nav,.line,.control,.tags,.choice,.legend,.play{display:flex;align-items:center;gap:8px}
+nav,.line{justify-content:space-between}.choice{gap:2px;flex-wrap:wrap}
+.choice button{border-radius:var(--radius);padding:6px 11px;font-weight:500;font-size:13px;color:var(--muted-foreground)}
+.choice button[aria-pressed=true]{color:var(--foreground);background:var(--secondary);box-shadow:inset 0 0 0 1px var(--border)}
+.choice button:hover,.metric:hover{background:var(--accent);color:var(--foreground)}
+.note,#engine,.caption,.legend{color:var(--muted-foreground);font-size:12px}
+#engine{white-space:nowrap}.numbers,output,.caption b{font-variant-numeric:tabular-nums}
+.view{position:relative;border-radius:var(--radius);overflow:hidden;margin:12px 0 6px;isolation:isolate}
+#clip{background:#000;aspect-ratio:712/266}#clip.mesh{aspect-ratio:744/344}#clip.travel{aspect-ratio:2}
+.view img,.view video{display:block;width:100%;height:100%;object-fit:contain}
+#clip:after{content:"";position:absolute;inset:0 auto 0 50%;border-left:1px solid rgb(255 255 255/.65);pointer-events:none}
+#wide{aspect-ratio:16/9;--split:58%}#wide img,#clip img,#clip video{position:absolute;inset:0}
+#leftPhoto{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#divider{position:absolute;top:0;bottom:0;width:2px;left:var(--split);background:white;transform:translateX(-1px);box-shadow:0 0 4px #1117}
+#divider span{position:absolute;display:grid;place-items:center;top:50%;transform:translate(-50%,-50%);font-size:16px;background:white;width:27px;height:27px;border-radius:50%;color:#1c2823;box-shadow:0 1px 4px #1116}
+#slide{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;touch-action:pan-y;margin:0}
+#wide:focus-within{outline:2px solid var(--ring);outline-offset:3px}
+.tags{position:absolute;top:10px;left:11px;right:11px;justify-content:space-between;pointer-events:none;z-index:2}
+.tags span{border-radius:5px;background:rgb(13 25 25/.81);color:white;font-size:11.5px;line-height:1.15;font-weight:600;padding:6px 9px;letter-spacing:.025em}
+.control{min-height:34px;gap:11px}.control output{font-size:12px;white-space:nowrap}
+.play{font-size:12px;justify-content:center;gap:5px;font-weight:600;min-width:79px;padding:7px 8px;border-radius:var(--radius);background:var(--secondary)}
+.play svg{width:14px;height:14px;fill:currentColor}
+.frame{display:grid;place-items:center;border-radius:var(--radius);height:32px;width:32px;padding:0}
+.frame svg{height:15px;width:15px;fill:currentColor}
+.frame:disabled{opacity:.3;cursor:default}
+.play:hover,.frame:enabled:hover{background:var(--accent)}
+.actions{display:flex;gap:10px;align-items:center}#jump,#layer,#location{font-size:12px;color:var(--foreground);padding:4px 6px;margin:0 -6px 0 0;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
+#jump:hover,#layer:hover,#location:hover{color:var(--chart-2)}
+.explain{display:flex;gap:12px;justify-content:space-between;align-items:baseline}
+#time{min-width:65px;text-align:right}
+#scrub{flex:1;min-width:48px;cursor:pointer;accent-color:var(--chart-2);height:22px;margin:0}
+.caption{margin:5px 0 0;min-height:18px}.caption b{color:var(--foreground);font-weight:550}
+#widebar{min-height:34px}#shots button{font-size:12px;padding:4px 10px}
+#trace{margin:11px 0 0}
+#trace .line{flex-wrap:wrap;gap:4px 12px;font-size:12px}
+#trace .legend{font-variant-numeric:tabular-nums;font-weight:500;color:var(--foreground)}
+#trend{width:100%;height:52px;display:block;margin-top:6px;cursor:crosshair;background:linear-gradient(transparent 48%,var(--border) 48%,var(--border) 49%,transparent 49%);border-bottom:1px solid var(--border);overflow:visible}
+#trend polyline,#trend line{vector-effect:non-scaling-stroke;stroke-linejoin:round;fill:none;stroke-width:1.7}
+#trend #cursor{stroke:var(--foreground);stroke-width:1.2;opacity:.7}
+.metrics{border-top:1px solid var(--border);margin-top:17px;padding-top:15px}
+h2{font-size:14px;font-weight:620;margin:0;letter-spacing:-.01em}.legend{gap:14px}
+.legend span,.rowname{display:inline-flex;align-items:center;gap:6px}
+.legend span:before{content:"";width:8px;height:8px;border-radius:50%}
+.earlier:before,.oldbar{background:var(--chart-1)}.later:before,.newbar{background:var(--chart-2)}
+#rows,#prices{margin:10px 0 8px;display:grid;gap:1px}
+#metrics{width:auto}#metrics button{font-size:12px;padding:5px 9px}#prices .metric{height:42px}#prices .metric:hover{background:transparent}
+#prices .rowname{display:grid;text-align:left;line-height:1.12;gap:2px}#prices small{font-size:10px;color:var(--muted-foreground)}#prices .saving{color:var(--foreground)}
+#prices .bars{position:relative}
+#prices .spread{position:absolute;min-width:1px;height:8px;border-left:1px solid currentColor;border-right:1px solid currentColor}
+#prices .spread:before{content:"";position:absolute;inset:50% 0 auto;border-top:1px solid currentColor}
+#hardware{margin-top:9px;gap:6px 12px;flex-wrap:wrap}
+#hardware>span{white-space:nowrap}#hardware label{display:inline-flex;align-items:center;gap:7px;cursor:pointer;color:var(--foreground)}
+#shadows{width:14px;height:14px;margin:0;accent-color:var(--chart-2)}
+.metric{display:grid;grid-template-columns:101px minmax(48px,1fr) 61px 56px 77px;align-items:center;gap:7px;text-align:right;width:100%;height:36px;padding:5px 9px 5px 4px;border-radius:7px;font-size:12.5px;font-variant-numeric:tabular-nums}
+.metric.selected{background:var(--secondary);box-shadow:inset 0 0 0 1px var(--border)}
+.rowname{color:var(--foreground);font-weight:500;white-space:nowrap}
+.rowname svg{flex-shrink:0;width:13px;height:13px;fill:var(--muted-foreground)}
+.bars{height:18px;display:grid;gap:4px;align-content:center;border-left:1px solid var(--border)}
+.bars i{height:6px;border-top-right-radius:2px;border-bottom-right-radius:2px}
+.numOld{color:var(--muted-foreground)}.numNew{color:var(--foreground);font-weight:550}
+.saving{color:var(--chart-2);font-weight:650}.note{margin:0;text-wrap:pretty;line-height:1.5}
+@media(max-width:655px){#engine{display:none}}
+@media(max-width:555px){
+#engine{display:none}.choice{width:100%;justify-content:space-between}.choice button{padding:6px 7px;font-size:12.5px}
+.tags{top:6px;left:6px;right:6px}.tags span{font-size:10px;padding:4px 6px}.legend{gap:7px;font-size:11px}
+.metric{grid-template-columns:80px minmax(32px,1fr) 44px 41px 52px;gap:4px;font-size:11.5px;padding:4px 5px 4px 1px}
+.rowname{gap:2px}.rowname svg{width:11px}h2{font-size:13px}.caption,.note{font-size:11.5px}
+#metrics{justify-content:flex-start}#metrics button{padding:5px 6px;font-size:11.5px}#widebar{display:block;padding-top:3px}#shots{justify-content:flex-start} .control{gap:5px}.play{min-width:62px;padding:6px}.frame{width:26px}#time{min-width:59px;font-size:11px}
+.explain{display:block}.explain #jump,.explain #layer,.explain #location{padding-left:0}.actions{gap:16px}.legend{flex-shrink:0}
+}
+@media(max-width:405px){#tabs button{font-size:12px;padding:6px 4px}}
+@media(max-width:330px){.line{flex-wrap:wrap}.metric{grid-template-columns:75px 1fr 42px 39px 47px;font-size:10.5px;gap:2px}.choice button,#tabs button{font-size:11px;padding:5px 3px}}
+</style></head>
+<body>
+<main>
+<nav aria-label="Compare renders">
+  <div class="choice" id="tabs">
+    <button data-mode="bank">Riverbank</button><button data-mode="wide">Full view</button>
+    <button data-mode="travel" hidden>Motion</button><button data-mode="mesh">Mesh swaps</button><button data-mode="unity">Unity</button>
+  </div>
+  <span id="engine">Unreal 5.8 · Seed 1337</span>
+</nav>
+<div class="view" id="clip" role="group" aria-label="Before and after at the same time">
+  <div class="tags"><span>Before</span><span>Blended</span></div>
+</div>
+<div class="view" id="wide" hidden>
+  <img id="rightPhoto" alt="Updated grass coverage">
+  <img id="leftPhoto" alt="Earlier grass coverage">
+  <div id="divider" aria-hidden="true"><span>↔</span></div>
+  <input id="slide" type="range" aria-label="Show more of the earlier view" min="0" max="100" value="58">
+  <div class="tags"><span>Before</span><span>Blended</span></div>
+</div>
+<div class="control" id="player">
+  <button id="play" class="play" type="button">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path id="symbol" d="M3 1L14 8 3 15Z"/></svg>
+    <span id="playText">Play</span>
+  </button>
+  <button type="button" id="back" class="frame" aria-label="Previous frame" title="Previous frame">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2H4V14H2ZM14 2L5 8 14 14Z"/></svg>
+  </button>
+  <input id="scrub" type="range" min="0" max="107" value="95" step="1" aria-label="Comparison frame">
+  <button type="button" id="forward" class="frame" aria-label="Next frame" title="Next frame">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12 2H14V14H12ZM2 2L11 8 2 14Z"/></svg>
+  </button>
+  <output id="time" for="scrub"></output>
+</div>
+<div class="line" id="widebar" hidden>
+  <span class="note">Drag the divider to compare.</span>
+  <div class="choice" id="shots"></div>
+</div>
+<div class="explain"><p id="caption" class="caption"></p>
+  <div class="actions" id="actions" hidden>
+    <button id="location" hidden>Summer walk</button>
+    <button id="layer" hidden>Show mask</button>
+    <button id="jump" title="Pause one step before the original mesh switch">Before switch</button>
+  </div>
+</div>
+<figure id="trace" hidden>
+  <figcaption class="line">
+    <span id="unit"></span>
+    <span class="legend"><span id="older" class="earlier"></span><span id="newer" class="later"></span></span>
+  </figcaption>
+  <svg id="trend" viewBox="0 0 640 52" preserveAspectRatio="none" role="img" aria-labelledby="unit" aria-describedby="older newer">
+    <polyline id="oldTrace" stroke="var(--chart-1)"></polyline>
+    <polyline id="newTrace" stroke="var(--chart-2)"></polyline>
+    <line id="cursor" x1="0" x2="0" y1="0" y2="52"></line>
+  </svg>
+</figure>
+<section class="metrics">
+  <div class="line">
+    <h2 id="shapeTitle">Peak silhouette change in pixels</h2>
+    <div class="choice" role="group" aria-label="What to measure" id="metrics" hidden>
+      <button data-measure="shape">Silhouette (px)</button><button data-measure="gpu">GPU time (ms)</button>
+    </div>
+    <div class="legend" aria-hidden="true"><span class="earlier">Before</span><span class="later">Blended</span></div>
+  </div>
+  <div id="rows" aria-label="Largest pixel change between two adjacent steps"></div>
+  <div class="line note" id="hardware" hidden>
+    <span>Apple M5 Pro · 1600 × 900</span>
+    <label title="Press V in the game to change grass shadows"><input type="checkbox" id="shadows" checked>Grass shadows</label>
+  </div>
+  <div id="prices" hidden aria-live="polite" aria-label="Whole scene GPU time"></div>
+  <p id="priceNote" class="note" hidden>Bars show the median of four runs per build. Thin lines span the fastest and slowest runs. Each run measures 1,080 frames. Lower is faster. Press V in the game to toggle grass shadows.</p>
+  <p id="shapeNote" class="note">Each row shows the largest number of pixels that changed in one step across six Unreal grass clumps. The camera stayed still for all 65 steps. Select a row to replay one clump.</p>
+</section>
+</main>
+<div id="media" hidden><!--ASSETS--></div>
+<script>
+const data=/*MEASUREMENTS*/{};
+const el=id=>document.getElementById(id);
+const clip=el('clip'), wide=el('wide'), scrub=el('scrub'), store=el('media');
+let mode='bank',chosen=0,scene='winter',frameRate=30,active,poster,playing=false,atPoster=true;
+let shaded=data.lit;
+el('tabs').querySelector('[data-mode="travel"]').hidden=!data.travel;
+const fmt=n=>n.toLocaleString('en-US');
+const scale=Math.max(...data.results.map(d=>d.before));
+const rowButtons=data.results.map((d,i)=>{
+  const b=document.createElement('button');
+  b.className='metric';
+  b.setAttribute('aria-label',d.label+'. Before '+fmt(d.before)+' pixels. Blended '+fmt(d.after)+' pixels. Down '+d.reduction+'%. Replay.');
+  b.innerHTML='<span class="rowname"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2L13 8 4 14Z"/></svg>'+d.label+'</span>'+
+    '<span class="bars"><i class="oldbar" style="width:'+100*d.before/scale+'%"></i><i class="newbar" style="width:'+100*d.after/scale+'%"></i></span>'+
+    '<span class="numOld">'+fmt(d.before)+'</span><span class="numNew">'+fmt(d.after)+'</span><span class="saving">−'+d.reduction.toFixed(1)+'%</span>';
+  el('rows').append(b);
+  b.onclick=()=>{chosen=i;show('mesh');playClip()};
+  return b;
+});
+const shotNames={winter:'Winter flight',ridge:'Winter ridge',summer:'Summer ridge'};
+for(const name of data.wide){
+  const button=document.createElement('button');button.textContent=shotNames[name];button.dataset.scene=name;
+  button.onclick=()=>{scene=name;show('wide')};el('shots').append(button);
+}
+function select(id,key,val){
+  for(const b of el(id).children)b.setAttribute('aria-pressed',String(b.dataset[key]===val));
+}
+let tick=0;
+function follow(){
+  if(!playing)return;
+  paint();
+  tick=requestAnimationFrame(follow);
+}
+function measure(name){
+  const gpu=name==='gpu';
+  select('metrics','measure',name);
+  el('rows').hidden=el('shapeNote').hidden=gpu;
+  el('prices').hidden=el('priceNote').hidden=el('hardware').hidden=!gpu;
+}
+function drawTimings(){
+  // Keep the scale fixed when the shadow setting changes.
+  const bound=Math.max(...data.timing.concat(data.lean).flatMap(r=>r.limits.map(pair=>pair[1])));
+  el('prices').replaceChildren();
+  for(const d of (el('shadows').checked?data.timing:data.lean)){
+    const item=document.createElement('div');
+    item.className='metric';
+    const change=d.after-d.before;
+    const pct=(change>0?'+':change<0?'−':'')+(100*Math.abs(change)/d.before).toFixed(1)+'%';
+    item.innerHTML='<span class="rowname"><span></span><small></small></span>'+
+      '<span class="bars"><i class="oldbar" style="width:'+100*d.before/bound+'%"></i><i class="newbar" style="width:'+100*d.after/bound+'%"></i></span>'+
+      '<span class="numOld">'+d.before.toFixed(2)+'</span><span class="numNew">'+d.after.toFixed(2)+'</span><span class="saving">'+pct+'</span>';
+    item.querySelector('.rowname span').textContent=d.label.replace('Hardwood forest','Hardwood');
+    item.querySelector('small').textContent='Seed '+d.seed;
+    const desc=d.limits.map(([lo,hi],i)=>{
+      const span=document.createElement('span');
+      span.className='spread';
+      span.style.cssText='top:'+(10*i)+'px;left:'+100*lo/bound+'%;width:'+100*(hi-lo)/bound+'%';
+      item.querySelector('.bars').append(span);
+      return (i?'Blended '+d.after.toFixed(2):'Before '+d.before.toFixed(2))+' ms, range '+lo.toFixed(2)+'–'+hi.toFixed(2)+' ms.';
+    });
+    item.title=d.label+'. '+desc.join(' ');
+    item.setAttribute('aria-label',item.title);
+    el('prices').append(item);
+  }
+}
+if(data.timing.length){
+  el('shadows').onchange=drawTimings;
+  drawTimings();
+  el('metrics').hidden=false;el('shapeTitle').hidden=true;
+  for(const b of el('metrics').children)b.onclick=()=>measure(b.dataset.measure);
+  measure('shape');
+}
+function state(on){
+  cancelAnimationFrame(tick);
+  if(on)tick=requestAnimationFrame(follow);
+  playing=on;el('playText').textContent=on?'Pause':'Play';
+  el('symbol').setAttribute('d',on?'M3 2H7V14H3ZM9 2H13V14H9Z':'M3 1L14 8 3 15Z');
+}
+function values(){
+  if(mode==='travel')return data.travel.curve;
+  return shaded?data.results[chosen].color:data.results[chosen].masks;
+}
+function plotX(index){return index*640/(values().length-1)}
+function drawTrace(){
+  const curve=values();
+  const top=Math.max(...curve.flat(),1);
+  el('unit').textContent=mode==='travel'?'Area change per frame':shaded?'One clump · RGB change as % of starting RGB':'One clump · Pixels changed since last step';
+  ['oldTrace','newTrace'].forEach((id,i)=>{
+    const coords=curve.map((pair,x)=>plotX(x)+','+(51-49*pair[i]/top).toFixed(3));
+    el(id).setAttribute('points',coords.join(' '));
+  });
+}
+el('trend').onclick=e=>{
+  const area=e.currentTarget.getBoundingClientRect();
+  seek(Math.round((e.clientX-area.left)*(values().length-1)/area.width));
+};
+function describe(index){
+  if(mode==='mesh'||mode==='travel'){
+    const metric=v=>(shaded||mode==='travel')?v.toFixed(2)+'%':fmt(v)+' px';
+    const pair=values()[index];
+    el('older').textContent='Before '+metric(pair[0]);
+    el('newer').textContent='Blended '+metric(pair[1]);
+    el('cursor').setAttribute('transform','translate('+plotX(index)+' 0)');
+  }
+  const label=mode==='bank'||mode==='walk'?((mode==='bank'?36:0)+index/frameRate).toFixed(2)+' s':mode==='travel'?
+    (index<171?'↗ ':'↙ ')+data.travel.distances[index].toFixed(2)+' m':'Step '+index+' / 64';
+  el('time').value=label;scrub.setAttribute('aria-valuetext',label);
+  el('back').disabled=index===0;
+  el('forward').disabled=index===+scrub.max;
+}
+function paint(){
+  if(!active || active.readyState<2 || active.seeking || atPoster)return;
+  active.hidden=false;poster.hidden=true;
+  if(playing || active.paused && !active.seeking){
+    scrub.value=Math.min(+scrub.max,Math.floor(active.currentTime*frameRate+.001));
+    describe(+scrub.value);
+  }
+}
+function pauseClip(){
+  if(active)active.pause();
+  state(false);
+}
+function unavailable(){
+  pauseClip();poster.hidden=false;active.hidden=true;
+  el('time').value='Still image';
+  el('caption').textContent='This viewer cannot play the H.264 clip. The still shows both renders at the same instant.';
+}
+function playClip(){
+  const video=active;
+  if(!video)return;
+  if(atPoster||video.ended||+scrub.value===+scrub.max)video.currentTime=0;
+  atPoster=false;
+  if(video.error){unavailable();return}
+  const promise=video.play();
+  if(promise)promise.catch(err=>{if(video===active&&err.name!=='AbortError')unavailable()});
+}
+el('play').onclick=()=>playing?pauseClip():playClip();
+scrub.oninput=()=>{
+  pauseClip();atPoster=false;describe(+scrub.value);
+  if(active.error){unavailable();return}
+  active.currentTime=(+scrub.value+.2)/frameRate;
+};
+function seek(frame){
+  if(!active)return;
+  scrub.value=frame;
+  scrub.oninput();
+}
+el('back').onclick=()=>seek(+scrub.value-1);
+el('forward').onclick=()=>seek(+scrub.value+1);
+el('jump').onclick=()=>seek((mode==='travel'?data.travel.peak:data.results[chosen].switch)-1);
+el('location').onclick=()=>show(mode==='bank'?'walk':'bank');
+el('layer').onclick=()=>{
+  const step=+scrub.value;
+  shaded=!shaded;
+  show('mesh');
+  seek(step);
+};
+el('slide').oninput=()=>{
+  const split=+el('slide').value;
+  wide.style.setProperty('--split',split+'%');
+  wide.querySelector('.tags span:first-child').hidden=split<24;
+  wide.querySelector('.tags span:last-child').hidden=split>76;
+  if(split<24)wide.querySelector('.tags').style.justifyContent='flex-end';
+  else wide.querySelector('.tags').style.justifyContent='';
+};
+for(const button of el('tabs').children)button.onclick=()=>show(button.dataset.mode);
+function show(next){
+  pauseClip();
+  if(active){
+    active.onplay=active.onpause=active.ontimeupdate=active.onended=active.onseeked=active.onloadeddata=active.onerror=null;
+    store.append(poster,active);active=null;
+  }
+  mode=next;
+  const travel=mode==='travel', chart=travel||mode==='mesh',walk=mode==='walk',bank=mode==='bank';
+  el('trace').hidden=!chart;
+  if(chart){measure('shape');drawTrace()}
+  const photos=mode==='wide'||mode==='unity';
+  const canMove=data.walk&&(bank||walk);
+  el('actions').hidden=!chart&&!canMove;
+  el('location').hidden=!canMove;
+  el('location').textContent=walk?'Winter flight':'Summer walk';
+  el('jump').hidden=!chart;
+  el('layer').hidden=mode!=='mesh'||!data.lit;
+  el('jump').textContent=travel?'Before jump':'Before switch';
+  el('jump').title=travel?'Pause one frame before the largest original change':'Pause one step before the original mesh switch';
+  el('layer').textContent=shaded?'Show mask':'Show color';
+  select('tabs','mode',walk?'bank':mode);
+  el('engine').textContent=mode==='unity'?'Metal probe · Seed 1337':mode==='mesh'?'Unreal 5.8 · Fixed camera':travel?'Unreal 5.8 · Moving camera':'Unreal 5.8 · Seed 1337';
+  rowButtons.forEach((b,i)=>b.classList.toggle('selected',mode==='mesh'&&i===chosen));
+  clip.hidden=el('player').hidden=photos;
+  wide.hidden=el('widebar').hidden=!photos;
+  if(photos){
+    const unity=mode==='unity', name=unity?'unity':scene;
+    el('leftPhoto').src=el('img-'+name+'-before').src;
+    el('rightPhoto').src=el('img-'+name+'-after').src;
+    el('slide').value=unity?67:58;el('slide').oninput();
+    el('shots').hidden=unity||data.wide.length<2;
+    select('shots','scene',name);
+    el('caption').textContent=unity?'Unity grass shaders on Metal · Hard switch and blended versions rendered with the same 20,852 tufts outside Unity Editor.':
+      'Unreal 5.8 · '+shotNames[name]+' · Seed 1337 · 1600 × 900';
+    return;
+  }
+  const row=data.results[chosen],key=mode==='mesh'?(shaded?'lit-':'')+row.name:mode;
+  clip.classList.toggle('mesh',mode==='mesh');
+  clip.classList.toggle('travel',travel);
+  frameRate=mode==='mesh'?20:30;
+  scrub.max=bank||walk?107:travel?data.travel.curve.length-1:64;
+  scrub.value=bank?95:walk?54:travel?0:31;
+  describe(+scrub.value);
+  poster=el('img-'+key);active=el('vid-'+key);
+  clip.append(active,poster);
+  active.preload='auto';
+  poster.hidden=false;active.hidden=true;atPoster=true;
+  active.onplay=()=>{state(true);paint()};
+  active.onpause=()=>state(false);
+  active.onended=()=>{state(false);scrub.value=scrub.max;describe(+scrub.max)};
+  active.ontimeupdate=active.onseeked=active.onloadeddata=paint;
+  active.onerror=unavailable;
+  if(active.readyState===0)active.load();
+  el('caption').textContent=bank?'Winter flythrough · Median brightness change across the old edge fell '+data.contrastDrop+'% over the final two seconds.':
+    walk?'Summer walk · The camera travels 4.3 m along the bank with wind, shadows and anti-aliasing on.':
+    travel?'The camera backs away and returns at half playback speed. Each peak shows how much the clump grew or shrank in one frame.':
+    row.label+' · The original clump '+(chosen===3?'disappeared':'switched meshes')+' at step '+row.switch+'. Wind and AA off.';
+}
+show('bank');
+</script></body></html>

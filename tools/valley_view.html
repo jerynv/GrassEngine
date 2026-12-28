@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>River Valley · Grass Engine</title>
+<style>
+:root{color-scheme:light dark;--ink:var(--foreground,CanvasText);--quiet:var(--muted-foreground,GrayText);--line:var(--border,color-mix(in srgb,CanvasText 16%,transparent));--tint:var(--secondary,color-mix(in srgb,CanvasText 7%,Canvas));--fgTint:var(--secondary-foreground,CanvasText);--curve:var(--radius,10px);--fill:var(--chart-2,#3b9977)}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:14px/1.4 var(--font-sans,system-ui,sans-serif)}
+main{max-width:1120px;margin:auto}
+button,select{color:inherit;font:inherit;cursor:pointer;min-height:30px;padding:0 8px;border:1px solid transparent;border-radius:calc(var(--curve)*.72);background:transparent}
+button:hover,select{background:var(--tint);color:var(--fgTint)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--ring,var(--ink));outline-offset:2px}
+button svg{vertical-align:middle}
+[hidden]{display:none!important}
+#screen{position:relative;overflow:hidden;isolation:isolate;aspect-ratio:16 / 9;border-radius:var(--curve)}
+#screen>img,#screen>video{display:block;width:100%;height:100%;object-fit:contain}
+#screen video{background:#000}
+#screen button{display:flex;align-items:center;justify-content:center;gap:7px;border-radius:40px;color:white;border:1px solid #ffffff67;background:#0d1718b8;backdrop-filter:blur(14px);font-size:13px;padding:0 14px;font-weight:600;min-height:37px}
+#screen button:hover{background:#081314ed}
+#tour,#explore{position:absolute;bottom:15px;left:15px}
+#explore{left:auto;right:15px}
+#atlas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:manipulation}
+#cross{position:absolute;width:10px;height:10px;background:transparent;pointer-events:none;border:2px solid white;box-shadow:0 0 0 1px #242b29;border-radius:50%;transform:translate(-50%,-50%)}
+#inspect{position:absolute;pointer-events:none;left:12px;bottom:12px;right:12px;text-shadow:0 1px 3px #0008;color:#fff;font-size:12px;line-height:1.5}
+#inspect span{display:inline-block;padding:5px 10px;background:#111e20d9;border-radius:7px;white-space:pre-line}
+#mapTools{display:grid;gap:8px;margin-top:2px}
+.flex{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+#mapTools input,#mapTools select,#mapTools button{border:1px solid var(--line);min-width:0;min-height:31px;border-radius:6px;font:inherit;font-size:12px;color:var(--ink);background:transparent}
+#mapTools button:hover{background:var(--tint)}
+#mapTools input{width:119px;padding:0 9px;font-variant-numeric:tabular-nums}
+#mapTools button.primary{background:var(--ink);color:var(--background,Canvas)}
+#mapLegend{color:var(--quiet);font-size:12px}
+#mapTools select{background:var(--tint);color:var(--fgTint)}
+#controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between}
+#mapTools label{font-size:12px}
+#mapTools #find{flex-shrink:0}
+#mapTools button:disabled{opacity:.6}
+#mapTools select option{color:CanvasText;background:Canvas}
+#mapTools #issue{font-size:12px;color:var(--destructive,crimson)}
+#mapHint{font-size:12px;color:var(--quiet)}
+#stages{margin:4px 0}
+#stageHead{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:5px;font-size:12px}
+#stageHead strong{font-weight:600}
+#stageHelp{color:var(--quiet)}
+#stageButtons{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px}
+#stageButtons button{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:4px;justify-content:space-between;position:relative;overflow:hidden;padding:6px 9px 8px}
+#stageButtons button[aria-pressed=true]{background:var(--tint);border-color:var(--fill);color:var(--fgTint)}
+#stageButtons button:disabled{cursor:default}
+#stageButtons b{font-size:13px;font-weight:620;font-variant-numeric:tabular-nums}
+#stageButtons i{position:absolute;bottom:0;left:0;height:3px;background:var(--fill)}
+#scale{position:absolute;left:12px;top:12px;border-radius:5px;background:#111e20c9;color:#fff;padding:4px 7px;font-size:11px;pointer-events:none}
+#back,#compare{position:absolute;top:12px;right:12px;z-index:3}
+#wipe{position:absolute;inset:0;--edge:50%;overflow:hidden}
+#other,#other img,#boundary{position:absolute;inset:0;width:100%;height:100%}
+#other{clip-path:inset(0 0 0 var(--edge))}
+#boundary{display:block;opacity:0;cursor:ew-resize;margin:0;padding:0;z-index:2;touch-action:pan-y}
+#divider{position:absolute;top:0;bottom:0;left:var(--edge);width:2px;background:#fff;box-shadow:0 0 6px #0009;transform:translateX(-50%);pointer-events:none}
+#divider svg{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:50%;background:#101c1ed9;border:2px solid white;box-shadow:0 1px 5px #0004}
+#boundary:focus-visible~#divider svg{outline:3px solid var(--ring,white);outline-offset:2px}
+#wipe span{position:absolute;bottom:12px;background:#101c1ec9;color:white;border-radius:7px;padding:4px 9px;font-size:12px}
+#labelA{left:12px}
+#labelB{right:12px}
+#tour span{font-variant-numeric:tabular-nums;font-weight:450;color:#ffffffd7}
+#status{display:flex;align-items:center;gap:12px;min-height:67px;padding:12px 0}
+#caption{flex:1;min-width:0}
+#caption div{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 10px}
+h1,h2{margin:0;letter-spacing:-.024em;font-size:19px;font-weight:630;line-height:1.25}
+p{margin:0}
+#seed,small,#subtitle,#context,#index,#subhead{font-size:12px;color:var(--quiet)}
+#seed{font-variant-numeric:tabular-nums;white-space:nowrap}
+#subtitle{margin-top:3px;font-size:13px}
+#nav{display:flex;align-items:center;gap:6px;flex-shrink:0}
+#nav button{border:1px solid var(--line);padding:0;min-width:32px;height:32px;border-radius:50%}
+#index{font-variant-numeric:tabular-nums;min-width:38px;text-align:center}
+#sections{display:flex;justify-content:space-between;column-gap:2px;row-gap:4px;flex-wrap:wrap}
+#sections button{font-size:13px;padding:0 7px}
+#sections button[aria-pressed=true]{background:var(--ink);color:var(--background,Canvas);font-weight:550}
+#rail{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:5px 2px;margin-top:6px;scrollbar-width:thin}
+#rail button{display:block;flex:1 0 74px;max-width:175px;aspect-ratio:16 / 10;padding:0;overflow:hidden;border:none;border-radius:calc(var(--curve)*.65);opacity:.78}
+#rail button:is(:hover,[aria-pressed=true]){opacity:1}
+#rail button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:1px}
+#rail img{display:block;object-fit:cover;width:100%;height:100%;pointer-events:none}
+#rail button:focus-visible{outline-offset:0}
+#metrics{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
+#meter-head{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+h2{font-size:16px}
+#subhead{margin-top:2px}
+#choices{display:flex;gap:6px;flex-wrap:wrap;font-size:12px}
+select{padding-left:6px;border-color:var(--line)}
+#graph{margin:13px 0 7px;font-size:12px;font-variant-numeric:tabular-nums}
+.row{display:grid;height:25px;grid-template-columns:122px 1fr 50px 52px;gap:11px;align-items:center}
+.row [role=rowheader]{font-weight:500}
+.head{color:var(--quiet);font-size:11px;height:21px}
+.row span{text-align:right}
+.bar{position:relative;height:9px;background:color-mix(in srgb,var(--fill) 7%, transparent);border-radius:2px}
+.bar i,.bar b{display:block;position:absolute;top:0;left:0;height:100%;border-radius:2px}
+.bar i{background:color-mix(in srgb,var(--fill) 30%,transparent)}
+.bar b{background:var(--fill)}
+.bar:after{content:'';position:absolute;top:-3px;bottom:-3px;left:var(--budget);width:1px;background:var(--ink);opacity:.64}
+#graph .row .link{min-height:22px;max-width:100%;padding:0;white-space:nowrap;font:inherit;line-height:1.3;background:none;color:var(--ink);text-align:left}
+#graph .row .link:hover{text-decoration:underline;text-underline-offset:3px}
+#graph .row .link:focus-visible{outline-offset:0}
+.legend{display:flex;align-items:center;gap:6px}
+.legend:before{content:'';width:18px;height:8px;border-radius:2px;background:linear-gradient(to right,var(--fill) 62%,color-mix(in srgb,var(--fill) 30%,transparent) 62%)}
+#context{max-width:85ch;line-height:1.55}
+@media(max-width:660px){
+ #status{gap:6px;padding:9px 0;min-height:64px}
+ #nav{gap:4px}
+ #nav button{min-width:30px;height:30px}
+ #caption div{column-gap:7px}
+ h1{font-size:17px}
+ #subtitle,#seed{font-size:11.5px}
+ #index{display:none}
+ #sections{justify-content:flex-start;column-gap:1px}
+ #sections button{font-size:12px;padding:0 6px;min-height:28px}
+ #screen button{font-size:12px;min-height:32px}
+ #tour{bottom:9px;left:9px}
+ #explore{bottom:9px;right:9px}
+ #screen button{padding:0 10px;gap:5px}
+ #mapTools{gap:6px}
+ #inspect{left:6px;bottom:6px;right:6px;font-size:10px}
+ #inspect span{padding:3px 6px}
+ #scale{top:7px;left:7px;font-size:10px}
+ #mapTools input,#mapTools button,#mapTools select{font-size:11.5px;padding:0 6px}
+ #mapTools select{flex-grow:1;min-width:85px;max-width:155px}
+ #mapTools #habitat{max-width:124px}
+ #mapTools #reach{max-width:114px}
+ #mapTools #seedKey{width:103px}
+ #mapHint,#mapLegend{font-size:11.5px}
+ #stageHead{font-size:11px}
+ #stageButtons{gap:3px}
+ #stageButtons button{display:grid;justify-content:center;padding:5px 1px 8px;font-size:11px}
+ #rail button{flex-basis:68px}
+ #choices{gap:4px;font-size:11.5px}
+ #choices select{padding:0 3px}
+ .row{grid-template-columns:99px 1fr 37px 40px;gap:6px;font-size:11px}
+ .head .legend{font-size:0}
+ #context{font-size:11px}
+}
+</style>
+</head>
+<body>
+<main>
+<section aria-label="Explore the generated valley">
+ <div id="screen">
+ @@IMAGES@@
+ <video id="film" preload="none" muted controls playsinline hidden src="@@MOVIE@@"></video>
+ <button id="tour"><svg width="13" height="14" viewBox="0 0 13 14" aria-hidden="true"><path fill="currentColor" d="M2 1.1Q2 .2 3 .8L12 6.4Q13 7 12 7.6L3 13.2Q2 13.8 2 12.9Z"/></svg>Play tour <span>0:43</span></button>
+ <button id="explore"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M2 4 7.3 2 12.6 4 18 2V16L12.6 18 7.3 16 2 18Z M7.3 2V16 M12.6 4V18"/></svg><span id="mapLabel">Seed map</span></button>
+ <canvas id="atlas" width="1152" height="648" aria-label="Interactive terrain and planting map" hidden></canvas>
+ <div id="cross" hidden></div><div id="scale" hidden></div>
+ <div id="inspect" hidden><span id="reading"></span></div>
+ <button id="compare" hidden><svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M9 0V18 M6 3H2V15H6 M12 3H16V15H12"/></svg>Compare</button>
+ <div id="wipe" hidden>
+  <div id="other"></div>
+  <span id="labelA"></span><span id="labelB"></span>
+  <input id="boundary" type="range" min="0" max="100" value="50" aria-label="Reveal each side of the comparison">
+  <div id="divider"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="white" stroke-width="1.8"><path d="M14 13L9 18L14 23 M22 13L27 18L22 23"/></svg></div>
+ </div>
+ <button id="back" hidden>Back to photos</button>
+ </div>
+ <div id="status">
+  <div id="caption" aria-live="polite" aria-atomic="true">
+   <div><h1 id="title"></h1><span id="seed"></span></div><p id="subtitle"></p>
+  </div>
+  <div id="nav">
+   <button id="prev" aria-label="Previous view"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path stroke="currentColor" stroke-width="1.7" d="M12.5 4 6.5 10 12.5 16"/></svg></button>
+   <span id="index"></span>
+   <button id="next" aria-label="Next view"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path stroke="currentColor" stroke-width="1.7" d="M7.5 4 13.5 10 7.5 16"/></svg></button>
+  </div>
+ </div>
+ <div id="mapTools" hidden>
+  <div id="controls">
+   <form id="seedForm" class="flex">
+    <label for="seedKey">Seed</label>
+    <input id="seedKey" required type="text" spellcheck="false" maxlength="11" autocapitalize="off" value="1337">
+    <button type="submit" class="primary">Generate</button>
+   </form>
+   <div class="flex">
+    <select id="habitat" aria-label="Find seeds with this habitat"><option value="-1">Any habitat</option></select>
+    <select id="reach" aria-label="Find seeds with this river shape"><option value="-1">Any river</option></select>
+    <button id="find" title="Find the next matching seed">Find next</button>
+   </div>
+  </div>
+  <div class="flex">
+   <select id="layer" aria-label="Map layer"><option value="0">Landscape</option><option value="1">Moisture</option><option value="2">Shade</option><option value="3">Elevation</option></select>
+   <select id="family" aria-label="Highlight plants"><option value="-1">All plants</option><option value="-2">Deadwood</option></select>
+   <select id="extent" aria-label="Map width"><option value="430">Valley</option><option value="240">River</option><option value="800">Hills</option><option value="2048">Mountains</option></select>
+   <div id="mapLegend"></div>
+  </div>
+  <p id="issue" role="alert" hidden></p>
+  <div id="stages" hidden>
+   <div id="stageHead"><strong id="stageTotal"></strong><span id="stageHelp"></span></div>
+   <div id="stageButtons" role="group" aria-label="Highlight a life stage"></div>
+  </div>
+  <p id="mapHint">Point or tap to sample the terrain. Press G in the Unreal demo and enter this seed to walk here.</p>
+ </div>
+ <div id="sections" role="group" aria-label="Choose a collection"></div>
+ <div id="rail" role="group" aria-label="Choose a view"></div>
+</section>
+<section id="metrics" aria-label="Unreal performance">
+ <div id="meter-head">
+  <div><h2 id="metric">GPU frame time</h2><p id="subhead"></p></div>
+  <div id="choices">
+   <select id="group" aria-label="Compare by"><option value="habitat">900p habitats</option><option value="window">810p habitats</option><option value="size">Resolution</option></select>
+   <select id="variant" aria-label="Scene"><option value="valley">Full scene</option><option value="lean">Grass shadows off</option><option value="terrain">Terrain + river</option></select>
+   <select id="clock" aria-label="Timing counter"><option value="gpu_ms">GPU</option><option value="wall_ms">Wall</option></select>
+  </div>
+ </div>
+ <div id="graph" role="table" aria-label="Frame time in milliseconds"></div>
+ <p id="context">Unreal 5.8 on Apple M5 Pro · 1,080 frames per row. The darker bar shows the median, the lighter end the 95th percentile. The line marks the 16.67 ms budget for 60 fps. Lower is faster.</p>
+</section>
+</main>
+<script>
+'use strict';
+const {groups,stops,timings}=@@DATA@@;
+const el=id=>document.getElementById(id);
+const rail=el('rail'), film=el('film'), nav=el('sections');
+let active=Object.keys(groups)[0], view=0, photo, cut=-1;
+function caption(record,index,count,unity=false){
+ el('title').textContent=record.title;
+ el('seed').textContent=(unity?'Unity':'Unreal 5.8')+'  ·  Seed '+record.seed;
+ el('subtitle').textContent=record.detail;
+ el('index').textContent=(index+1)+' / '+count;
+}
+function hideComparison(){
+ el('compare').hidden=true;
+ el('wipe').hidden=true;
+ el('other').replaceChildren();
+}
+function adjust(){
+ const n=el('boundary').valueAsNumber;
+ el('wipe').style.setProperty('--edge',n+'%');
+ el('boundary').setAttribute('aria-valuetext',n+'% '+el('labelA').textContent+' / '+(100-n)+'% '+el('labelB').textContent);
+}
+el('boundary').oninput=adjust;
+el('compare').onclick=()=>{
+ const item=groups[active][view];
+ const baseline=active==='Seasons'?{spring:'winter',bank:'autumn',autumn:'bank',winter:'bank',
+                                   ridge:'ridge-winter','ridge-autumn':'ridge','ridge-winter':'ridge'}[item.photo]
+                                  :item.photo==='bank'?'evening':'bank';
+ const target=groups[active].find(x=>x.photo===baseline);
+ const img=el('img-'+target.photo).cloneNode();
+ img.removeAttribute('id'); img.hidden=false; img.loading='eager'; img.alt=target.title;
+ el('other').replaceChildren(img);
+ el('labelA').textContent=item.title;el('labelB').textContent=target.title;
+ el('title').textContent=item.title+' / '+target.title;
+ el('subtitle').textContent='Drag the divider or use the arrow keys. The camera stays fixed.';
+ el('compare').hidden=el('explore').hidden=el('tour').hidden=true;
+ el('wipe').hidden=el('back').hidden=false;
+ el('boundary').value=50;adjust();
+ el('boundary').focus({preventScroll:true});
+};
+function select(i,scroll=true){
+ hideComparison();
+ hideMap();
+ film.pause();
+ film.hidden=true;
+ el('back').hidden=true;
+ el('tour').hidden=false;
+ const items=groups[active], n=items.length;
+ view=(i+n)%n;
+ const record=items[view];
+ el('compare').hidden=!['Seasons','Light'].includes(active);
+ if(photo)photo.hidden=true;
+ photo=el('img-'+record.photo);
+ photo.hidden=false;photo.alt=record.title;
+ caption(record,view,n,active==='Unity');
+ for(const [i,b] of Array.from(rail.children).entries())b.setAttribute('aria-pressed',i===view);
+ const button=rail.children[view];
+ if(scroll){
+  const pos=button.getBoundingClientRect(), area=rail.getBoundingClientRect();
+  if(pos.right>=area.right-2||pos.left<=area.left+2)
+   rail.scrollLeft+=pos.left-area.left-(area.width-pos.width)/2;
+ }
+}
+function collection(name){
+ active=name;
+ el('mapLabel').textContent=name==='Unity'?'Unreal map':'Seed map';
+ for(const b of nav.children)b.setAttribute('aria-pressed',b.textContent===name);
+ rail.replaceChildren();
+ for(const [i,item] of groups[name].entries()){
+  const b=document.createElement('button'), img=el('img-'+item.photo).cloneNode();
+  b.title=item.title+' · Seed '+item.seed;
+  b.setAttribute('aria-label',b.title);
+  img.removeAttribute('id'); img.hidden=false; img.alt=''; img.loading='eager';
+  b.append(img); b.onclick=()=>select(i); rail.append(b);
+ }
+ rail.scrollLeft=0; select(0,false);
+}
+for(const name of Object.keys(groups)){
+ const b=document.createElement('button');
+ b.textContent=name; b.onclick=()=>collection(name); nav.append(b);
+}
+function showCut(){
+ if(film.hidden)return;
+ const n=Math.min(stops.length-1,Math.floor(film.currentTime/3.6));
+ if(cut===n)return;
+ cut=n;
+ const r=stops[n];
+ caption({title:r.name,detail:r.habitat+'  ·  Eight habitats tour',seed:r.seed},n,stops.length);
+}
+function shift(by){
+ if(!el('atlas').hidden)showMap((areaSeed+by)|0);
+ else if(film.hidden)select(view+by);
+ else{film.currentTime=stops[(cut+by+stops.length)%stops.length].start+.01;showCut()}
+}
+el('prev').onclick=()=>shift(-1);
+el('next').onclick=()=>shift(1);
+el('tour').onclick=async()=>{
+ hideComparison();photo.hidden=true;film.hidden=false;
+ el('tour').hidden=true;el('explore').hidden=true;el('back').hidden=false;
+ cut=-1;film.currentTime=0;showCut();
+ try{await film.play()}catch(err){
+  if(err.name==='AbortError'||film.hidden)return;
+  if(err.name==='NotAllowedError'){el('subtitle').textContent='Press play in the video controls.';return}
+  select(view);el('subtitle').textContent='Open EightHabitats.mp4 for the full tour. The stills remain available here.';
+ }
+};
+film.ontimeupdate=showCut;
+el('back').onclick=()=>select(view);
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&(!film.hidden||!el('atlas').hidden||!el('wipe').hidden)){select(view);return}
+ if(['SELECT','VIDEO','INPUT'].includes(e.target.tagName)||e.ctrlKey||e.altKey||e.metaKey)return;
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();shift(e.key==='ArrowLeft'?-1:1)}
+});
+function draw(){
+ const group=el('group').value,byArea=group!=='size',mode=el('variant').value,counter=el('clock').value;
+ const size=group==='window'?'1440 × 810':'1600 × 900';
+ const rows=timings.filter(s=>byArea?s.pixels===size:s.seed===1337);
+ if(!byArea)rows.sort((a,b)=>parseInt(a.pixels,10)-parseInt(b.pixels,10));
+ const largest=Math.max(1000/60,...rows.flatMap(s=>Object.values(s.values).flatMap(v=>Object.values(v).map(t=>t[1]))));
+ const ceiling=5*Math.ceil(largest/5);
+ const scale=100/ceiling;
+ el('graph').style.setProperty('--budget',scale*1000/60+'%');
+ el('metric').textContent=counter==='gpu_ms'?'GPU frame time':'Wall time per frame';
+ el('subhead').textContent=byArea?size+'  ·  Summer  ·  ms':'Floodplain  ·  Seed 1337  ·  ms';
+ const header='<div class="row head" role="row"><div role="columnheader">'+(byArea?'Habitat':'Resolution')+'</div><div class="legend" role="columnheader">0 – '+ceiling+' ms</div><span role="columnheader">Median</span><span role="columnheader">P95</span></div>';
+ el('graph').innerHTML=header+rows.map(s=>{
+  const [med,p95]=s.values[mode][counter];
+  const name=byArea?'<button class="link" data-seed="'+s.seed+'" aria-label="View '+s.name+' in the gallery">'+s.name+'</button>':s.pixels;
+  return '<div role="row" class="row" title="Seed '+s.seed+'"><div role="rowheader">'+name+'</div>'+
+   '<div class="bar" role="cell"><i style="width:'+p95*scale+'%"></i><b style="width:'+med*scale+'%"></b></div>'+
+   '<span role="cell">'+med.toFixed(2)+'</span><span role="cell">'+p95.toFixed(2)+'</span></div>';
+ }).join('');
+ for(const button of el('graph').querySelectorAll('button'))button.onclick=()=>{
+  collection('Habitats');
+  select(groups.Habitats.findIndex(v=>v.seed===Number(button.dataset.seed)));
+  el('screen').scrollIntoView({block:'nearest'});
+ };
+}
+for(const node of el('choices').querySelectorAll('select'))node.onchange=draw;
+@@MAP@@
+collection(active);draw();
+</script>
+</body>
+</html>

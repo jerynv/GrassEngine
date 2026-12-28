@@ -1,0 +1,20 @@
+[
+  {
+    "instances": 71,
+    "transforms": "1f0ee679d14f0a55a02b3b783c4051c65f25c973a4a0d7977a847a7336f56c26",
+    "instance_data": "122205b500866170f58d42dc1c91579fd1b110c3859ed7dbe6bb17261a3bd3bd",
+    "mesh": "SM_Sward",
+    "material": "M_Blade",
+    "shadow": true,
+    "cull": 5860
+  },
+  {
+    "instances": 42,
+    "transforms": "4f828f338416f84af3c67e9e4c6e3c07fb8ab9ccc7eea082821189568dd0c7a6",
+    "instance_data": "20088a40debe1a5da749bbe431797c7cf7b378e1e40813d59d2dc8495cb1c499",
+    "mesh": "SM_Fescue",
+    "material": "M_Blade",
+    "shadow": true,
+    "cull": 5860
+  }
+]
