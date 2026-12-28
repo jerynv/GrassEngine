@@ -262,8 +262,7 @@ def floodplain(grain, bed, crag):
 
 
 def cloud_assets():
-    path = u.Paths.convert_relative_path_to_full(u.Paths.project_dir() + 'cells.dat')
-    cells = save(baker.bake_cloud_cells(path))
+    cells = save(baker.bake_cloud_cells())
     g = Graph('/GrassEngine/Valley', 'M_CloudLab')
     g.mat.set_editor_property('material_domain', u.MaterialDomain.MD_VOLUME)
     g.mat.set_editor_property('used_with_volumetric_cloud', True)

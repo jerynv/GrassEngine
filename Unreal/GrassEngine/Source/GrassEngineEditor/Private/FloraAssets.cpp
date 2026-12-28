@@ -4,6 +4,7 @@
 #include "GrassTile.h"
 #include "CragTile.h"
 #include "PineTile.h"
+#include "CloudCells.h"
 #include "Async/ParallelFor.h"
 #include "ValleyModel.h"
 #include "HerbModel.h"
@@ -12,7 +13,6 @@
 #include "Engine/StaticMeshSourceData.h"
 #include "Engine/Texture2D.h"
 #include "Engine/VolumeTexture.h"
-#include "Misc/FileHelper.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/PackageName.h"
 #include "StaticMeshAttributes.h"
@@ -154,13 +154,19 @@ UTexture2D* UGrassAssetBuilder::BakePineTile()
     return BakeMasks(TEXT("T_Pines"),PineTile::Size,PineTile::bake);
 }
 
-UVolumeTexture* UGrassAssetBuilder::BakeCloudCells(const FString& Filename)
+UVolumeTexture* UGrassAssetBuilder::BakeCloudCells()
 {
-    constexpr int Side=96;
+    constexpr int Side=CloudCells::Size;
+    constexpr int Slice=4*Side*Side;
+    const CloudCells::Tile Tile;
     TArray<uint8> Pixels;
-    if (!FFileHelper::LoadFileToArray(Pixels,*Filename) || Pixels.Num()!=4*Side*Side*Side)
-        return nullptr;
-    for(int I=0;I<Pixels.Num();I+=4) Swap(Pixels[I],Pixels[I+2]); // RGBA to BGRA
+    Pixels.SetNumUninitialized(Side*Slice);
+    ParallelFor(Side,[&](int Z)
+    {
+        uint8* Plane=Pixels.GetData()+Z*Slice;
+        Tile.bakeSlice(Plane,Z);
+        for(int I=0;I<Slice;I+=4) Swap(Plane[I],Plane[I+2]); // RGBA to BGRA
+    });
     auto* Tex=SpecimenAssets::Asset<UVolumeTexture>(TEXT("T_CloudCells"));
     Tex->PreEditChange(nullptr);
     Tex->Source.Init(Side,Side,Side,1,TSF_BGRA8,Pixels.GetData());

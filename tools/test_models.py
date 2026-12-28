@@ -35,6 +35,11 @@ def main():
                 subprocess.run([path, str(args.seeds)], check=True)
             print('PASS', target, flush=True)
 
+        cells = Path(stage)/'cloud_cells'
+        authoring = ROOT/'Unreal/GrassEngine/Source/GrassEngineEditor/Private'
+        subprocess.run([*flags, '-I', authoring, ROOT/'tests/cloud_cells.cpp', '-o', cells], check=True)
+        subprocess.run([cells, ROOT/'Unity/Runtime/Resources/GrassEngine/CloudCells.bytes'], check=True)
+
         # These banks hid a second ridge when viewed from the valley centre.
         # The same ridge crossed the skyline at the edge of the walk.
         sky = Path(stage)/'skyline'

@@ -38,7 +38,7 @@ public:
     static UTexture2D* BakePineTile();
 
     UFUNCTION(BlueprintCallable, Category="Grass|Authoring")
-    static UVolumeTexture* BakeCloudCells(const FString& Filename);
+    static UVolumeTexture* BakeCloudCells();
 
     UFUNCTION(BlueprintCallable, Category="Grass|Authoring")
     static UStaticMesh* BakeSpecimen(int32 Slot, UMaterialInterface* Bark, UMaterialInterface* Leaves, UMaterialInterface* Granite, UMaterialInterface* Herb);

@@ -1,7 +1,6 @@
 """Run one Grass Engine demo operation with Unreal Engine 5.8 on macOS."""
 from pathlib import Path
 import argparse
-import hashlib
 import os
 import shutil
 import subprocess
@@ -67,12 +66,6 @@ def bake(mountains_only=False, clouds_only=False):
         shutil.copy2(PLUGIN/'GrassEngine.uplugin',plugin)
         for folder in ('Binaries','Source','Shaders'):
             shutil.copytree(PLUGIN/folder,plugin/folder)
-        if not mountains_only:
-            generator = shutil.copyfile(ROOT/'Materials/CloudLab/noise.mjs',stage/'noise.mjs')
-            subprocess.run(['node',generator], check=True)
-            digest = hashlib.sha256((stage/'cells.dat').read_bytes()).hexdigest()
-            if digest != '1f62e8a3113dd96e9e565e914339633fea536b6f9561971172fab699b1928daf':
-                raise ValueError('Generated 96³ cells differ from Cloud Lab')
         if mountains_only:
             materials = plugin/'Content/Valley'
             materials.mkdir(parents=True)
