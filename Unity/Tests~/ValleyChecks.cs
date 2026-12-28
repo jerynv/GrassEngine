@@ -301,7 +301,7 @@ static class ValleyChecks
             Plants(map);
             climates.Add(map.Climate);
             foreach (var view in new[] { ValleyView.RiverBank, ValleyView.MeadowEdge, ValleyView.Watershed, ValleyView.UpperRiver,
-                ValleyView.Overlook, ValleyView.NorthFace, ValleyView.HighPass })
+                ValleyView.Overlook, ValleyView.NorthFace, ValleyView.HighPass, ValleyView.Cloudscape })
             {
                 map.Camera(view, out var eye, out var target);
                 Check(eye.Y > map.Elevation(eye.X, eye.Z) && eye.Y > map.Water(eye.Z) &&
@@ -345,6 +345,7 @@ static class ValleyChecks
             Console.WriteLine($"Passed hydrology and census for {rounds} additional seeds • {string.Join("/", reaches)}");
         }
         Geometry(baseline, output);
+        CloudChecks.Run(baseline, output);
         var layout = new MeadowLayout(0, 0, 0, 0, Width, Width, GrassRate, GrassHeight,
             fixtureSeed, GrassSlope, baseline.Ground(0, 0, 0), baseline.Mask);
         Check(layout.LivingTufts > 72000 && layout.Patches.Length == 8100, "Valley grass coverage");

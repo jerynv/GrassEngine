@@ -4,6 +4,8 @@ Shader "GrassEngine/ValleyWater"
     {
         [NoScaleOffset] _Grain ("Grain", 2D) = "gray" {}
         [NoScaleOffset] _Canopy ("Reflected heights", 2D) = "black" {}
+        [NoScaleOffset] _CloudA ("Cloud keyframe A", 2D) = "black" {}
+        [NoScaleOffset] _CloudB ("Cloud keyframe B", 2D) = "black" {}
         _Season ("Season", Float) = 1
         _Gust ("Wind", Float) = 1
         _Climate ("Climate", Float) = 0
@@ -14,7 +16,9 @@ Shader "GrassEngine/ValleyWater"
         Cull Off
         ZWrite On
         HLSLINCLUDE
+        #define VALLEY_REFLECT_CLOUDS
         #include "ValleyCommon.hlsl"
+        #include "ValleyCloudProjection.hlsl"
         TEXTURE2D(_Canopy);
         SAMPLER(sampler_Canopy);
 
@@ -111,6 +115,12 @@ Shader "GrassEngine/ValleyWater"
                 half fresnel = 0.032 + 0.86 * pow(1 - saturate(dot(n, view)), 4.5);
                 half3 reflection = reflect(-view, n);
                 half3 sky = SkyLight(reflection, sun.direction);
+                if (_CloudMap.z > 0 && reflection.y > 0)
+                {
+                    float3 eye = CloudLocal((i.world - _CloudCenter.xyz) * .001);
+                    half4 clouds = ReadCloud(eye, CloudLocal(reflection));
+                    sky = (1 - clouds.a) * sky + clouds.rgb;
+                }
                 half horizon = smoothstep(-0.028, 0.24, reflection.y + 0.11 * waves.y);
                 sky = lerp(half3(0.162, 0.234, 0.186), sky, horizon);
                 half3 reflected = ReflectedBanks(i.local, reflection, sky, eddy);

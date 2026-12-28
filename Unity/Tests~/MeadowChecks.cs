@@ -57,6 +57,11 @@ static class MeadowChecks
 
     static void Main(string[] args)
     {
+        if (args.Length == 2 && args[0] == "--cloud-forms")
+        {
+            CloudChecks.WriteForms(int.Parse(args[1]));
+            return;
+        }
         Require(Marshal.SizeOf<Tuft>() == 32 && Marshal.SizeOf<Patch>() == 16 &&
             Marshal.SizeOf<BladeVertex>() == 44 && Marshal.SizeOf<BladeParent>() == 32, "GPU layout mismatch");
         var layout = new MeadowLayout(0, 0, 0, 0, 48, 48, 6, 0.42f, 1337, 45);

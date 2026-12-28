@@ -10,6 +10,11 @@ float _Season;
 float _Gust;
 float _Climate;
 float _CoverRange;
+#if defined(VALLEY_REFLECT_CLOUDS)
+float4 _CloudCenter;
+float4 _CloudBasis;
+float4 _CloudMap;
+#endif
 CBUFFER_END
 
 struct ValleyInput

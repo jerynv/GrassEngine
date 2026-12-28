@@ -5,7 +5,7 @@ using System.Numerics;
 namespace GrassEngine
 {
     public enum ValleySeason { Spring, Summer, Autumn, Winter }
-    public enum ValleyView { RiverBank, Watershed, MeadowEdge, ExistingCamera, UpperRiver, Overlook, NorthFace, HighPass }
+    public enum ValleyView { RiverBank, Watershed, MeadowEdge, ExistingCamera, UpperRiver, Overlook, NorthFace, HighPass, Cloudscape }
     public enum ValleyReach { DeepPool, Rapids, RiverIsland, PointBar }
     public enum ValleyClimate { MixedForest, PineHighlands, WetGlen, SunnyMeadow, ChalkDowns, FireRegrowth, LowlandFen, RedGorge }
 
@@ -390,13 +390,22 @@ namespace GrassEngine
         public MeadowGround Ground(float x, float y, float z) =>
             new MeadowGround(Heights, null, x - Half, y, z - Half, Step, Step, 1, triangles: true);
 
+        public float RangeYaw => MathF.Atan2(MainX(-32) - MainX(-53), 21);
+
         public void Camera(ValleyView view, out Vector3 eye, out Vector3 target)
         {
-            if (view == ValleyView.Overlook || view == ValleyView.NorthFace || view == ValleyView.HighPass)
+            if (view == ValleyView.Overlook || view == ValleyView.NorthFace || view == ValleyView.HighPass ||
+                view == ValleyView.Cloudscape)
             {
-                float yaw = MathF.Atan2(MainX(-32) - MainX(-53), 21);
+                float yaw = RangeYaw;
                 float east = MathF.Sin(yaw), north = MathF.Cos(yaw);
                 Vector3 forward = new Vector3(east, 0, north), right = new Vector3(north, 0, -east);
+                if (view == ValleyView.Cloudscape)
+                {
+                    eye = new Vector3(0, 42, -78);
+                    target = eye + 1000 * (forward + right * .055f + Vector3.UnitY * .413f);
+                    return;
+                }
                 eye = view == ValleyView.Overlook ? new Vector3(0, 42, -78) :
                     view == ValleyView.NorthFace ? new Vector3(22 * ForkSide, 67, 48) :
                     new Vector3(-36 * ForkSide, 453, -53);

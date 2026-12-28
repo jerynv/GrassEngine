@@ -78,7 +78,7 @@ python3 "$GRASS_PACKAGE/Tests~/Metal/valley.py" \
 ./ValleyProbe 1 7 mountains-high-pass.png
 ```
 
-Pass the same DXC and SPIRV-Cross options to both Python scripts. `prepare.py` builds the grass stages and DXC driver used by `valley.py`. The arguments select season (0 spring, 1 summer, 2 autumn, 3 winter), camera (0 river bank, 1 watershed, 2 meadow edge, 3 upper river, 4 fixed ridge, 5 overlook, 6 north face, 7 high pass) and destination PNG. The optional `--hard` control selects the original `CullTufts` kernel, hard mesh switches and no distant meadow tint. Camera 4 looks from (−16, 17, −75) toward (−3, 0, −20) in the seed 1337 valley.
+Pass the same DXC and SPIRV-Cross options to both Python scripts. `prepare.py` builds the grass stages and DXC driver used by `valley.py`. The arguments select season (0 spring, 1 summer, 2 autumn, 3 winter), camera (0 river bank, 1 watershed, 2 meadow edge, 3 upper river, 4 fixed ridge, 5 overlook, 6 north face, 7 high pass, 8 cloudscape) and destination PNG. The probe defaults to the Classic sky so the original gallery commands remain valid. The optional `--hard` control selects the original `CullTufts` kernel, hard mesh switches and no distant meadow tint. Camera 4 looks from (−16, 17, −75) toward (−3, 0, −20) in the seed 1337 valley.
 
 To reproduce the other gallery images, export the fixture again with the corresponding seed. The shader build is shared across seeds. Run `./ValleyProbe 1 CAMERA OUTPUT.png` for the summer views.
 
@@ -90,6 +90,39 @@ To reproduce the other gallery images, export the fixture again with the corresp
 | 10 / 6 | 0 | Red gorge / lowland fen |
 
 See [the valley validation notes](../Documentation~/RiverValley.md) for render settings and limitations.
+
+## Replay the sky
+
+Use the seed 1337 scratch folder and compiler steps above. The fixture contains the raw distance grids, sky parameters and dimensions produced by the C# generator. To try a different weather seed without touching terrain, set `CLOUD_SEED` in the environment for the .NET fixture command.
+
+```sh
+./ValleyProbe 1 8 cloud-classic.png
+./ValleyProbe 1 8 cloud-cumulus.png --cloud 0 2
+./ValleyProbe 1 8 cloud-cumulonimbus.png --cloud 1 2
+./ValleyProbe 1 8 cloud-stratocumulus.png --cloud 5 2
+./ValleyProbe 1 8 cloud-supercell.png --cloud 6 2
+./ValleyProbe 1 0 cloud-river.png --cloud 0 2
+python3 "$GRASS_PACKAGE/Tests~/Metal/clouds.py"
+python3 "$GRASS_PACKAGE/Tests~/Metal/clouds.py" --measure
+```
+
+The family IDs are 0 cumulus, 1 cumulonimbus, 2 cirrus, 3 lenticular, 4 mammatus, 5 stratocumulus, 6 supercell and 7 sea of clouds. The final number is cloud time in seconds. `--cloud-direct` marches rays per fragment. `--cloud-slices` builds the same frozen projection in seven batches of unequal size. `--cloud-blend` samples halfway between two keyframes starting at the specified time.
+
+`--cloud-shift` translates the skybox observer and volume together by (4096, 512, −8192) metres. `--cloud-season` changes the season after building a summer projection. The script checks both cases against fresh renders.
+
+`--cloud-rotate` blends the current sky with a relit projection. `--cloud-hold` rebuilds the second image in 32 slices and copies the blend into the spare texture. The check compares the sky and the river after both operations. The .NET clock tests exercise changing illumination, paused wind and frozen simulation time.
+
+The image check needs Pillow for numerical comparisons. It checks exact agreement between full and sliced dispatches, renders a second instant, and writes `cloud-quality.csv` with mean absolute and root mean square RGB errors. The separate timing run uses the standard Python library and writes `cloud-gpu.csv`. [Measurement conditions](../Documentation~/Clouds.md) explain the columns.
+
+The probe rotates the order of the six measurements and discards the first six blocks. Classic and Frozen each use ten draws per command buffer, divided by ten. The other measurements each use one operation per command buffer, timed between Metal’s GPU start and end timestamps.
+
+The default .NET checks include Cloud Lab’s eight seed 18 grid checksums and the three-frame scheduler. For a byte-level comparison with the original generator, use a local checkout of [Cloud Lab at ca81df1](https://github.com/lovisdotio/cloud-lab/tree/ca81df11147cdfc32b9a65cac83fc8c7dc6e5ba3) and Node.js. Set `CLOUD_LAB` to its root and `CHECKS_DLL` to the compiled MeadowChecks.dll.
+
+```sh
+node "$GRASS_PACKAGE/Tests~/compare_cloud_forms.mjs" "$CLOUD_LAB/engine/forms.mjs" "$CHECKS_DLL"
+```
+
+This compares all 128 grids, their offsets, physical bounds and extinction coefficients for the same 16 seeds used in the C++ test. It also compares the raw 96³ noise tile.
 
 ## Compare the mountain passes
 

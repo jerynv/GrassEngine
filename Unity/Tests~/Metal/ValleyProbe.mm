@@ -5,9 +5,10 @@
 #undef main
 #include "RangeCost.hpp"
 
-static id<MTLFunction> variant(NSString *entry, bool leaves, bool shade = false) {
-    if (!leaves && !shade) return shader(entry);
+static id<MTLFunction> variant(NSString *entry, bool leaves, bool shade = false, bool direct = false) {
+    if (!leaves && !shade && !direct) return shader(entry);
     NSString *file = [NSString stringWithFormat:@"%@%@%@.metal", entry, leaves ? @"Leaves" : @"", shade ? @"Shade" : @""];
+    if (direct) file = [entry stringByAppendingString:@"Direct.metal"];
     NSString *source = [NSString stringWithContentsOfFile:file encoding:NSUTF8StringEncoding error:nil];
     NSError *error = nil;
     id<MTLLibrary> library = [device newLibraryWithSource:source options:nil error:&error];
@@ -39,6 +40,8 @@ static id<MTLTexture> imageMap(NSString *name, int edge, bool rgba, id<MTLBlitCo
     return texture;
 }
 
+#include "CloudProbe.hpp"
+
 static auto sampler(bool clamp) {
     auto descriptor = [MTLSamplerDescriptor new];
     descriptor.sAddressMode = descriptor.tAddressMode = clamp ? MTLSamplerAddressModeClampToEdge : MTLSamplerAddressModeRepeat;
@@ -49,13 +52,23 @@ static auto sampler(bool clamp) {
 
 int main(int argc, char **argv) {
     @autoreleasepool {
-        require(argc == 4 || argc == 5, "usage: ./ValleyProbe season(0-3) camera(0-7) output.png [--hard|--previous|--ranges]");
+        require(argc >= 4 && argc <= 7, "usage: ./ValleyProbe season(0-3) camera(0-8) output.png "
+            "[--hard|--previous|--ranges|--cloud[-direct|-slices|-blend|-shift|-season|-rotate|-hold|-cost] kind(0-7) [seconds]]");
+        auto option = [&](const char *name) { return argc >= 6 && strcmp(argv[4], name) == 0; };
+        bool cloudCost = option("--cloud-cost"), direct = option("--cloud-direct");
+        bool slices = option("--cloud-slices"), interpolate = option("--cloud-blend");
+        bool shift = option("--cloud-shift"), seasonOnly = option("--cloud-season");
+        bool rotate = option("--cloud-rotate"), hold = option("--cloud-hold");
+        bool clouds = cloudCost || direct || slices || interpolate || shift || seasonOnly ||
+            rotate || hold || option("--cloud");
+        int kind = clouds ? atoi(argv[5]) : 0;
+        require(kind >= 0 && kind < 8, "invalid family");
         bool hard = argc == 5 && strcmp(argv[4], "--hard") == 0;
         bool previous = argc == 5 && strcmp(argv[4], "--previous") == 0;
         bool profile = argc == 5 && strcmp(argv[4], "--ranges") == 0;
-        require(argc == 4 || hard || previous || profile, "invalid comparison option");
+        require(argc == 4 || hard || previous || profile || clouds, "invalid comparison option");
         int season = atoi(argv[1]), camera = atoi(argv[2]);
-        require(season >= 0 && season <= 3 && camera >= 0 && camera <= 7, "invalid season or view");
+        require(season >= 0 && season <= 3 && camera >= 0 && camera <= 8, "invalid season or view");
         device = MTLCreateSystemDefaultDevice();
         require(device != nil, "No Metal device");
         queue = [device newCommandQueue];
@@ -89,6 +102,12 @@ int main(int argc, char **argv) {
         Buffer views = input(@"views.bin");
         require(views.length == 3 * 6 * sizeof(float), "invalid mountain camera data");
         if (camera >= 5) cameraData = (float *)views.contents + (camera - 5) * 6;
+        Buffer cloudView = nil;
+        if (clouds || camera == 8) {
+            cloudView = input(@"cloud-view.bin");
+            require(cloudView.length == 44, "invalid cloud view");
+            if (camera == 8) cameraData = (float *)cloudView.contents;
+        }
         V3 eye = {cameraData[0], cameraData[1], cameraData[2]};
         V3 target = {cameraData[3], cameraData[4], cameraData[5]};
         if (camera == 4) {
@@ -98,7 +117,7 @@ int main(int argc, char **argv) {
         V3 forward = simd_normalize(target - eye);
         V3 right = simd_normalize(simd_cross(V3{0, 1, 0}, forward));
         V3 up = simd_cross(forward, right);
-        float fov = camera == 1 ? 57.f : camera == 6 ? 26.f : camera == 7 ? 44.f : 51.f;
+        float fov = camera == 8 ? cameraData[6] : camera == 1 ? 57.f : camera == 6 ? 26.f : camera == 7 ? 44.f : 51.f;
         float fy = 1.f / tanf(fov * float(M_PI / 360.)), fx = fy * height / width;
         Scene scene = {};
         scene.patches = patchCount;
@@ -144,6 +163,38 @@ int main(int argc, char **argv) {
         auto canopy = imageMap(@"reflection.bin", 512, true, blit);
         auto clamp = sampler(true), repeat = sampler(false);
         [blit endEncoding];
+
+        CloudProbe cloud;
+        if (clouds) {
+            cloud.prepare(kind, seasonOnly ? 1 : season, argc == 7 ? atof(argv[6]) : time, (unsigned *)cloudView.contents + 7);
+            globals.color.xyz *= cloud.transmission;
+            cloud.bake(cb);
+            if (slices) {
+                unsigned first = 0;
+                for (unsigned count : {1, 5, 3, 7, 2, 8, 6}) {
+                    cloud.project(cb, 0, first, count);
+                    first += count;
+                }
+                require(first == 32, "invalid cloud slice test");
+            } else cloud.project(cb, 0, 0, 32);
+            if (rotate || hold) {
+                // Relight the same cloud at the same instant. Compare the
+                // displayed blend against a sliced projection and pause copy.
+                cloud.uniforms[2].x *= -1;
+                cloud.uniforms[6].xyz *= V3{1.1f, .83f, .7f};
+                cloud.bake(cb, true);
+                unsigned group = hold ? 1 : 32;
+                for (unsigned s = 0; s < 32; s += group) cloud.project(cb, 1, s, group);
+                cloud.uniforms[8].w = .5f;
+                if (hold) cloud.hold(cb);
+            }
+            if (seasonOnly) cloud.uniforms[7].x = season;
+            if (cloudCost || interpolate) cloud.project(cb, 1, 0, 32, CloudProbe::interval);
+            if (interpolate) {
+                cloud.uniforms[4].w += .5f * CloudProbe::interval;
+                cloud.uniforms[8].w = .5f;
+            }
+        }
 
         auto cull = kernel(@"CullPatches"), scatter = kernel(hard ? @"CullTufts" : @"CullTuftsSmooth");
         Buffer ids = make(4 * patchCount), dispatch = make(12), motion = make(16 * n), blend = make(4 * n);
@@ -194,7 +245,7 @@ int main(int argc, char **argv) {
             [blit copyFromBuffer:counter[i] sourceOffset:0 toBuffer:draw[i] destinationOffset:4 size:4];
         [blit endEncoding];
 
-        auto makePipeline = [&](NSString *prefix, bool leaf, int mode) {
+        auto makePipeline = [&](NSString *prefix, bool leaf, int mode, bool reference = false) {
             auto vd = [MTLVertexDescriptor vertexDescriptor];
             MTLVertexFormat formats[] = {MTLVertexFormatFloat3, MTLVertexFormatFloat3,
                 MTLVertexFormatUChar4Normalized, MTLVertexFormatFloat3};
@@ -208,7 +259,7 @@ int main(int argc, char **argv) {
             else vd.layouts[5].stride = mode == 2 ? sizeof(V3) : 40;
             auto pd = [MTLRenderPipelineDescriptor new];
             pd.vertexFunction = variant([prefix stringByAppendingString:@"Vertex"], leaf);
-            pd.fragmentFunction = variant([prefix stringByAppendingString:@"Fragment"], leaf, mode <= 1);
+            pd.fragmentFunction = variant([prefix stringByAppendingString:@"Fragment"], leaf, mode <= 1, reference);
             pd.vertexDescriptor = vd;
             pd.colorAttachments[0].pixelFormat = mode == 3 ? MTLPixelFormatR8Unorm : fmt;
             pd.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
@@ -222,7 +273,7 @@ int main(int argc, char **argv) {
         id<MTLRenderPipelineState> stages[5] = {makePipeline(@"Surface", false, 0),
             makePipeline(@"Surface", true, 0), makePipeline(@"Channel", false, 0),
             makePipeline(@"Range", false, 4), makePipeline(@"Range", true, 4)};
-        auto air = makePipeline(@"Atmosphere", false, 2), meadow = makePipeline(@"Grass", false, 1);
+        auto air = makePipeline(clouds ? @"Cloud" : @"Atmosphere", false, 2, direct), meadow = makePipeline(@"Grass", false, 1);
         auto depthConfig = [MTLDepthStencilDescriptor new];
         depthConfig.depthCompareFunction = MTLCompareFunctionLessEqual;
         depthConfig.depthWriteEnabled = YES;
@@ -329,7 +380,16 @@ int main(int argc, char **argv) {
         [render setFrontFacingWinding:MTLWindingClockwise];
         [render setCullMode:MTLCullModeNone];
         [render setVertexBytes:&globals length:sizeof(globals) atIndex:0];
-        [render setFragmentBytes:&globals length:sizeof(globals) atIndex:0];
+        Globals skyGlobals = globals;
+        V4 center = cloud.uniforms[4];
+        if (shift) {
+            // Move both world-space anchors. Screen rays and sky geometry
+            // remain camera-relative as in a Unity skybox.
+            V4 shiftBy = {4096, 512, -8192, 0};
+            skyGlobals.eye += shiftBy;
+            cloud.uniforms[4] += shiftBy;
+        }
+        [render setFragmentBytes:&skyGlobals length:sizeof(skyGlobals) atIndex:0];
         [render setRenderPipelineState:air];
         Matrix sky = identity;
         sky.columns[3] = v4(eye, 1);
@@ -340,18 +400,25 @@ int main(int argc, char **argv) {
         [render setFragmentBytes:&weather length:sizeof(weather) atIndex:1];
         [render setFragmentTexture:grain atIndex:0];
         [render setFragmentSamplerState:repeat atIndex:0];
+        if (clouds) cloud.bind(render, direct, interpolate || rotate);
         [render drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
 
+        cloud.uniforms[4] = center;
+        [render setFragmentBytes:&globals length:sizeof(globals) atIndex:0];
         [render setDepthStencilState:depthState];
         [render setVertexBytes:&light length:sizeof(light) atIndex:1];
         [render setVertexBytes:&weather length:sizeof(weather) atIndex:2];
         [render setFragmentBytes:&light length:sizeof(light) atIndex:1];
         [render setFragmentBytes:&shadows length:sizeof(shadows) atIndex:2];
-        [render setFragmentBytes:&weather length:sizeof(weather) atIndex:3];
+        V4 water[] = {weather, cloud.uniforms[4], cloud.uniforms[5], cloud.uniforms[8]};
+        [render setFragmentBytes:water length:sizeof(water) atIndex:3];
         [render setFragmentTexture:shadowTexture atIndex:0];
         [render setFragmentSamplerState:shadowSampler atIndex:0];
-        [render setFragmentTexture:canopy atIndex:2];
-        [render setFragmentSamplerState:clamp atIndex:2];
+        [render setFragmentTexture:clouds ? cloud.maps[0] : grain atIndex:2];
+        [render setFragmentTexture:clouds ? cloud.maps[interpolate || rotate ? 1 : 0] : grain atIndex:3];
+        [render setFragmentSamplerState:clouds ? cloud.atlas : clamp atIndex:2];
+        [render setFragmentTexture:canopy atIndex:4];
+        [render setFragmentSamplerState:clamp atIndex:3];
         paint(render, false);
         [render setCullMode:MTLCullModeNone];
         [render setFragmentBytes:&shadows length:sizeof(shadows) atIndex:2];
@@ -399,6 +466,34 @@ int main(int argc, char **argv) {
             device.name.UTF8String, width, height, triangles, grass);
         saveImage(image, [NSString stringWithUTF8String:argv[3]]);
 
+        if (cloudCost) {
+            auto prior = makePipeline(@"Atmosphere", false, 2);
+            auto reference = makePipeline(@"Cloud", false, 2, true);
+            unsigned slice = 0;
+            timeClouds(camera, kind, [&](id<MTLCommandBuffer> command, unsigned mode) {
+                if (mode == 0) { cloud.bake(command); return; }
+                if (mode == 5) { cloud.project(command, 2, 0, 32); return; }
+                if (mode == 4) cloud.project(command, 2, slice++ % 32, 1, 2 * CloudProbe::interval);
+                auto e = [command renderCommandEncoderWithDescriptor:rp];
+                [e setCullMode:MTLCullModeNone];
+                [e setVertexBytes:&globals length:sizeof(globals) atIndex:0];
+                [e setVertexBytes:&sky length:sizeof(sky) atIndex:1];
+                [e setVertexBytes:rays length:sizeof(rays) atIndex:5];
+                [e setFragmentBytes:&globals length:sizeof(globals) atIndex:0];
+                if (mode == 1) {
+                    [e setRenderPipelineState:prior];
+                    [e setFragmentBytes:&weather length:sizeof(weather) atIndex:1];
+                    [e setFragmentTexture:grain atIndex:0];
+                    [e setFragmentSamplerState:repeat atIndex:0];
+                } else {
+                    [e setRenderPipelineState:mode == 2 ? reference : air];
+                    cloud.uniforms[8].w = mode == 4 ? .5f : 0;
+                    cloud.bind(e, mode == 2, mode == 4);
+                }
+                [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                [e endEncoding];
+            });
+        }
         if (profile) {
             MountainBatch original, dense, optimized, timber;
             auto baseline = input(@"previous.bin");

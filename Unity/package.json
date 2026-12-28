@@ -1,9 +1,9 @@
 {
   "name": "com.grassengine.grass",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "displayName": "Grass Engine",
   "unity": "6000.0",
-  "description": "Seeded river valleys with layered mountain ranges, seasonal trees, shrubs, rocky banks and GPU-culled geometric grass for Unity 6 desktop URP.",
+  "description": "Seeded river valleys with volumetric clouds, mountain ranges, seasonal trees, shrubs, rocky banks and GPU-culled geometric grass for Unity 6 desktop URP.",
   "dependencies": {
     "com.unity.render-pipelines.universal": "17.0.3",
     "com.unity.modules.physics": "1.0.0",
@@ -13,7 +13,7 @@
   "samples": [
     {
       "displayName": "River Valley",
-      "description": "Add River Valley Demo to an empty GameObject, press Play, and fly through a seeded landscape. Press O for the mountains or T to follow the river.",
+      "description": "Add River Valley Demo to an empty GameObject, press Play, and fly through a seeded landscape. Press C to frame the clouds, Z to change them, O for mountain views or T to follow the river.",
       "path": "Samples~/RiverValley"
     },
     {

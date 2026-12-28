@@ -20,10 +20,10 @@ def compile_shader(options, source, entry, target, variants=()):
         cmd = ["./DxcDriver", source, output]
     else:
         cmd = [options.dxc, source, "-Fo", output]
-    cmd += ["-T", target, "-E", entry, "-spirv", "-fspv-target-env=vulkan1.1", "-O3"]
+    cmd += ["-T", target, "-E", entry, "-spirv", "-fspv-target-env=vulkan1.1", "-O3", "-I", SHADERS]
     if target != "cs_6_0":
         stage = "VERTEX" if target == "vs_6_0" else "FRAGMENT"
-        cmd += ["-I", SHADERS, "-I", options.graphics, "-I", options.cg_includes,
+        cmd += ["-I", options.graphics, "-I", options.cg_includes,
                 "-DUNITY_COMPILER_HLSL=1", "-DSHADER_API_D3D11=1", "-DSHADER_TARGET=45",
                 "-DUNITY_VERSION=600000", "-DSHADER_STAGE_" + stage + "=1", "-HV", "2018"]
         cmd += ["-D" + variant for variant in variants]

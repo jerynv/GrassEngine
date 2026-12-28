@@ -2,6 +2,7 @@
 import argparse
 from pathlib import Path
 import re
+import shutil
 import sys
 
 sys.dont_write_bytecode = True
@@ -9,8 +10,11 @@ from prepare import SHADERS, compile_shader, run
 
 
 def build(options):
+    shutil.copyfile(SHADERS / "CloudCells.bytes", "CloudCells.bytes")
+    for kernel in ("CloudDensityBake", "CloudLightBake", "CloudMapBake", "CloudHold"):
+        compile_shader(options, SHADERS / "ValleyCloudBake.compute", kernel, "cs_6_0")
     count = 0
-    for shader in ("Valley", "ValleyWater", "ValleySky", "ValleyRanges"):
+    for shader in ("Valley", "ValleyWater", "ValleySky", "ValleyCloudSky", "ValleyRanges"):
         text = (SHADERS / (shader + ".shader")).read_text()
         common = re.search(r"HLSLINCLUDE(.*?)ENDHLSL", text, re.S)[1]
         for program in re.findall(r"HLSLPROGRAM(.*?)ENDHLSL", text, re.S):
@@ -32,10 +36,15 @@ def build(options):
                         variants.extend([leaves + ("FOG_LINEAR",), leaves + ("FOG_EXP2",)])
                     if "NormalFragment" in entry:
                         variants.append(leaves + ("_GBUFFER_NORMALS_OCT",))
+                    if entry == "CloudFragment":
+                        variants.append(("CLOUD_DIRECT_REFERENCE",))
                     if entry == "SurfaceShadowVertex":
                         variants.append(leaves + ("_CASTING_PUNCTUAL_LIGHT_SHADOW",))
                     for defines in variants:
                         compile_shader(options, source, entry, target, defines)
+                        if defines == ("CLOUD_DIRECT_REFERENCE",):
+                            run(options.spirv_cross, entry + defines[0] + ".spv", "--msl", "--msl-version",
+                                "24000", "--output", entry + "Direct.metal")
                         if foliage and defines == (foliage,):
                             run(options.spirv_cross, entry + foliage + ".spv", "--msl", "--msl-version",
                                 "24000", "--output", entry + "Leaves.metal")
@@ -48,7 +57,7 @@ def build(options):
         compile_shader(options, source, entry, "ps_6_0", defines)
         run(options.spirv_cross, entry + "".join(defines) + ".spv", "--msl", "--msl-version",
             "24000", "--output", entry + ("Leaves" if cards else "") + "Shade.metal")
-    print(f"Compiled {count} valley stages/variants and four shadow receivers.")
+    print(f"Compiled {count} valley stages/variants plus four cloud kernels and four shadow receivers.")
     run("clang++", "-fobjc-arc", "-std=c++17", "-O2", "-framework", "Foundation",
         "-framework", "Metal", "-framework", "CoreGraphics", "-framework", "ImageIO",
         Path(__file__).resolve().with_name("ValleyProbe.mm"), "-o", "ValleyProbe")

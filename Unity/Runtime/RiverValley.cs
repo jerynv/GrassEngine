@@ -46,6 +46,24 @@ namespace GrassEngine
         [Tooltip("Optional contact at the feet, in the same world coordinates as the meadow.")]
         public Transform interactor;
 
+        [Header("Clouds")]
+        [Tooltip("Automatic uses climate and season. Classic restores the lightweight sky.")]
+        public CloudFamily clouds = CloudFamily.Automatic;
+        [Tooltip("Use a different Cloud Lab seed for each landscape. Turn off to specify Weather Seed directly.")]
+        public bool followLandscapeSeed = true;
+        public int weatherSeed = 18;
+        [Range(.1f, 2)] public float cloudDensity = 1;
+        [Range(0, 2)] public float cloudErosion = 1.38f;
+        [Tooltip("Hold the sky at Cloud Time. Wind controls playback when this is off.")]
+        public bool freezeClouds;
+        [Tooltip("Cloud simulation time in seconds. Changing it starts playback at that instant.")]
+        public float cloudTime = 2;
+        [Tooltip("Also supply a skybox in Existing Camera mode. Keeps your scene lights and camera settings.")]
+        public bool replaceExistingSky;
+
+        public int EffectiveWeatherSeed => ValleyCloudForm.WeatherSeed(seed, followLandscapeSeed, weatherSeed);
+        public CloudFamily ResolvedCloudFamily => ValleyCloudForm.Resolve(clouds, EffectiveWeatherSeed, seed, Climate, season);
+
         public ValleyReach Reach => map?.Reach ?? ValleyReach.DeepPool;
         public int SnagCount => map?.SnagCount ?? 0;
         public int FallenCount => map?.LogCount ?? 0;
@@ -125,6 +143,9 @@ namespace GrassEngine
         readonly List<Object> generated = new List<Object>(98);
         GameObject scene;
         ValleyLandscape map;
+        RiverClouds cloudSky;
+        CloudFamily litFamily;
+        bool skyUnavailable;
         Material surface, foliage, channel, atmosphere, ranges, woods, appliedGrass;
         Camera viewer;
         Light sun;
@@ -165,6 +186,7 @@ namespace GrassEngine
                 PlantGrass();
                 scene.SetActive(true);
                 ApplyWeather();
+                UpdateClouds(0);
             }
             catch (Exception exception)
             {
@@ -240,6 +262,7 @@ namespace GrassEngine
             foliage.EnableKeyword("VALLEY_LEAVES");
             foliage.renderQueue = (int)RenderQueue.AlphaTest;
             channel = MaterialFor("ValleyWater");
+            channel.SetVector("_CloudMap", Vector4.zero);
             var canopy = Own(new Texture2D(ValleyLandscape.Cells, ValleyLandscape.Cells,
                 TextureFormat.RGBA32, false, true)
             {
@@ -386,8 +409,54 @@ namespace GrassEngine
             var position = new Vector3(eye.X, eye.Y, eye.Z);
             var look = new Vector3(target.X, target.Y, target.Z);
             viewer.transform.SetPositionAndRotation(origin + position, Quaternion.LookRotation(look - position));
-            viewer.fieldOfView = view == ValleyView.Watershed ? 57 :
+            viewer.fieldOfView = view == ValleyView.Cloudscape ? ValleyCloudSky.Fov : view == ValleyView.Watershed ? 57 :
                 view == ValleyView.NorthFace ? 26 : view == ValleyView.HighPass ? 44 : 51;
+        }
+
+        void UpdateClouds(float dt)
+        {
+            if (skyUnavailable) return;
+            if (preview && sun && litFamily != ResolvedCloudFamily)
+            {
+                litFamily = ResolvedCloudFamily;
+                sun.intensity = 1.42f * ValleyCloudSky.Transmission(litFamily);
+            }
+            if ((!preview && !replaceExistingSky) || clouds == CloudFamily.Classic)
+            {
+                RestoreSky();
+                return;
+            }
+            if (cloudSky != null && cloudSky.Lost) RestoreSky();
+            if (cloudSky == null)
+            {
+                if (!preview) originalSky = RenderSettings.skybox;
+                cloudSky = new RiverClouds();
+            }
+            try
+            {
+                cloudSky.Tick(this, map, origin, preview ? sun : RenderSettings.sun, channel, dt);
+                if (RenderSettings.skybox == (preview ? atmosphere : originalSky))
+                    RenderSettings.skybox = cloudSky.Sky;
+            }
+            catch (Exception error)
+            {
+                RestoreSky();
+                skyUnavailable = true;
+                if (preview && sun) sun.intensity = 1.42f;
+                Debug.LogWarning("Grass Engine will use the previous sky. " + error.Message, this);
+            }
+        }
+
+        void RestoreSky()
+        {
+            if (cloudSky == null) return;
+            if (cloudSky.Sky && RenderSettings.skybox == cloudSky.Sky)
+                RenderSettings.skybox = preview ? atmosphere : originalSky;
+            channel.SetVector("_CloudMap", Vector4.zero);
+            channel.SetTexture("_CloudA", null);
+            channel.SetTexture("_CloudB", null);
+            cloudSky.Dispose();
+            cloudSky = null;
         }
 
         void ApplyWeather()
@@ -449,6 +518,7 @@ namespace GrassEngine
                 return;
             }
             if (view != appliedView && viewer) { appliedView = view; PoseCamera(); }
+            UpdateClouds(Time.deltaTime);
             if (!Field) return;
             if (appliedSeason != season || appliedWind != wind || appliedRange != Field.drawDistance ||
                 appliedGrass != Field.InstanceMaterial)
@@ -458,6 +528,7 @@ namespace GrassEngine
 
         void Release()
         {
+            RestoreSky();
             if (preview && RenderSettings.skybox == atmosphere) RenderSettings.skybox = originalSky;
             if (borrowedCamera && viewer)
             {
@@ -482,6 +553,8 @@ namespace GrassEngine
             Field = null;
             viewer = null;
             sun = null;
+            litFamily = CloudFamily.Automatic;
+            skyUnavailable = false;
             map = null;
             appliedGrass = null;
             woods = null;

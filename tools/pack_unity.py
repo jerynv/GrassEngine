@@ -1,6 +1,7 @@
 """Build a deterministic, standalone local Package Manager archive."""
 from pathlib import Path
 import gzip
+import hashlib
 import io
 import json
 import re
@@ -41,8 +42,14 @@ def build():
     for folder in paths:
         assert 'package/'+folder+'/'+Path(folder).name+'Demo.cs' in content
     for filename in ['Grass.shader','GrassGeometry.hlsl','GrassCull.compute','Valley.shader','ValleyWater.shader','ValleySky.shader',
-                     'ValleyRanges.shader']:
+                     'ValleyRanges.shader','ValleyCloudBake.compute','ValleyCloudProjection.hlsl',
+                     'ValleyCloudSky.shader','ValleyCloudTrace.hlsl','ValleyClouds.hlsl']:
         assert 'package/Runtime/Resources/GrassEngine/'+filename in content
+    cells = content['package/Runtime/Resources/GrassEngine/CloudCells.bytes']
+    assert len(cells)==96**3*4
+    assert hashlib.sha256(cells).hexdigest()=='1f62e8a3113dd96e9e565e914339633fea536b6f9561971172fab699b1928daf'
+    assert b'Copyright (c) 2026 Lovis Odin' in content['package/Third Party Notices.md']
+    assert {'package/Runtime/ValleyCloudForm.cs','package/Runtime/ValleyCloudSky.cs'}<=content.keys()
     name = f"{manifest['name']}-{manifest['version']}.tgz"
     dest = ROOT / 'Dist' / name
     dest.parent.mkdir(exist_ok=True)

@@ -6,13 +6,19 @@ The package includes a river valley and a meadow. Both use a single non-XR Game 
 
 1. Open a Unity 6 URP project. In Package Manager choose **Install package from disk** and select this folder’s `package.json`.
 2. Import **River Valley** in the package’s Samples tab. Create an empty GameObject in a new empty scene, add **Grass Engine → River Valley Demo** and press Play.
-3. Focus the Game view. Press **O** to cycle through the three mountain views, **T** to follow the river, **Space** to change seasons or **N** / **P** to step through seeds. **Y** jumps to the next habitat. Right-drag to look, use **WASD** to fly, **Q/E** to descend or rise and **Shift** to accelerate. Press **1–3** for the bank, watershed or flower patches. **4** frames the upper river.
+3. Focus the Game view and press **C** to see the clouds over the mountains. **Z** steps through eight cloud families and the original sky. **Comma** and **period** change the cloud seed. **B** pauses wind. **Shift+Z** restores automatic weather. **Space** changes the season.
 
-For a runtime-only landscape, skip sample import and add **Grass Engine → River Valley** directly. Use **Existing Camera** with your own lighting and set its far clip plane to 15,000 m. The [valley guide](Documentation~/RiverValley.md) covers the eight climates, upper river shapes, seven tree families, five growth states, placement rules, performance limits, API and validation.
+![A summer cumulus above the valley, landscape seed 1337 and weather seed 18](Documentation~/cloud-cumulus.png)
 
-![Seed 1337, summer at the river bank, standalone Metal validation frame](Documentation~/river-summer.png)
+Right-drag to look, use **WASD** to fly, **Q/E** to descend or rise and **Shift** to accelerate. **O** cycles through three mountain views and **T** follows the river. Press **1–4** for the bank, watershed, flower patches or upper river. **N/P** changes the seed and **Y** jumps to the next habitat.
 
-![The same summer valley viewed from the overlook](Documentation~/mountains-overlook.png)
+To keep the landscape and change the sky, turn off **Follow Landscape Seed** and set **Weather Seed**. The [cloud guide](Documentation~/Clouds.md) covers the [Cloud Lab](https://github.com/lovisdotio/cloud-lab) port, animation and GPU cost.
+
+For a runtime-only landscape, skip sample import and add **Grass Engine → River Valley** directly. Use **Existing Camera** with your own lighting and set its far clip plane to 15,000 m. Turn on **Replace Existing Sky** if you want the generated skybox too. The [valley guide](Documentation~/RiverValley.md) covers the eight climates, upper river shapes, seven tree families, five growth states, placement rules, performance limits, API and validation.
+
+![Seed 1337, summer at the river bank, standalone Metal validation frame](Documentation~/cloud-river.png)
+
+![The same summer valley viewed from the overlook with the Classic sky](Documentation~/mountains-overlook.png)
 
 Seed 1337 puts a 3,599 m summit behind the river. Set **Mountain Relief** on the demo or the runtime component and use **Rebuild** to change the skyline while keeping the same banks and trees. See [how the ranges are built and timed](Documentation~/MountainRanges.md) and the separate [grass measurements](Documentation~/Validation.md). These images use the package’s meshes and shaders in a standalone Metal probe. Unity Editor was unavailable.
 

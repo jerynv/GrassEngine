@@ -15,6 +15,20 @@ namespace GrassEngine.Samples
         [Tooltip("Vertical relief beyond the planted valley. Apply with Rebuild.")]
         [Range(0.5f, 1.3f)] public float mountainRelief = 1;
         [Range(0, 2)] public float wind = 1;
+        [Header("Clouds")]
+        [Tooltip("Automatic uses climate and season. Classic restores the lightweight sky.")]
+        public CloudFamily clouds = CloudFamily.Automatic;
+        [Tooltip("Use a different Cloud Lab seed for each landscape. Turn off to specify Weather Seed directly.")]
+        public bool followLandscapeSeed = true;
+        public int weatherSeed = 18;
+        [Range(.1f, 2)] public float cloudDensity = 1;
+        [Range(0, 2)] public float cloudErosion = 1.38f;
+        [Tooltip("Hold the sky at Cloud Time. Wind controls playback when this is off.")]
+        public bool freezeClouds;
+        [Tooltip("Cloud simulation time in seconds. Changing it starts playback at that instant.")]
+        public float cloudTime = 2;
+
+        [Header("Flight")]
         [Tooltip("Follow the main channel upstream. Any manual move cancels the tour.")]
         public bool riverTour;
         [Range(0.5f, 16)] public float speed = 4;
@@ -28,6 +42,7 @@ namespace GrassEngine.Samples
 #endif
         bool fast, wasTouring;
         float progress;
+        float savedWind = 1;
 
         void OnEnable()
         {
@@ -39,7 +54,8 @@ namespace GrassEngine.Samples
             Configure();
             go.SetActive(true);
             Debug.Log("River Valley • right-drag to look, WASD to fly, Q/E down/up, Shift to accelerate. " +
-                "T tours the river. 1–4 frame presets. O cycles the mountain views. Space cycles seasons. N/P changes seed. Y visits the next habitat.", this);
+                "T tours the river. 1–4 frame presets. O cycles the mountain views. C looks up. Z changes clouds. Shift+Z restores automatic weather. " +
+                "Comma and period step the cloud seed. B pauses wind. Space cycles seasons. N/P changes seed. Y visits the next habitat.", this);
         }
 
         void OnDisable()
@@ -57,6 +73,13 @@ namespace GrassEngine.Samples
             Valley.season = season;
             Valley.view = view == ValleyView.ExistingCamera ? ValleyView.RiverBank : view;
             Valley.wind = wind;
+            Valley.clouds = clouds;
+            Valley.followLandscapeSeed = followLandscapeSeed;
+            Valley.weatherSeed = weatherSeed;
+            Valley.cloudDensity = cloudDensity;
+            Valley.cloudErosion = cloudErosion;
+            Valley.freezeClouds = freezeClouds;
+            Valley.cloudTime = cloudTime;
             Valley.mountainRelief = mountainRelief;
         }
 
@@ -81,6 +104,33 @@ namespace GrassEngine.Samples
                 view == ValleyView.NorthFace ? ValleyView.HighPass : ValleyView.Overlook);
         }
 
+        void NextClouds()
+        {
+            var current = Valley.ResolvedCloudFamily;
+            clouds = fast ? CloudFamily.Automatic : current == CloudFamily.Classic ? CloudFamily.Cumulus : current + 1;
+            if (fast) followLandscapeSeed = true;
+            Debug.Log("River Valley • " + clouds + " sky", this);
+        }
+
+        void StepWeather(int amount)
+        {
+            var current = Valley.ResolvedCloudFamily;
+            clouds = current == CloudFamily.Classic ? CloudFamily.Cumulus : current;
+            weatherSeed = unchecked(Valley.EffectiveWeatherSeed + amount);
+            followLandscapeSeed = false;
+            Debug.Log($"River Valley • {clouds}, cloud seed {weatherSeed}", this);
+        }
+
+        void PauseWind()
+        {
+            if (wind > 0)
+            {
+                savedWind = wind;
+                wind = 0;
+            }
+            else wind = savedWind;
+        }
+
         void Update()
         {
             if (!Valley) return;
@@ -98,6 +148,11 @@ namespace GrassEngine.Samples
                 movement.y = (keyboard.eKey.isPressed ? 1 : 0) - (keyboard.qKey.isPressed ? 1 : 0);
                 fast = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
                 if (keyboard.oKey.wasPressedThisFrame) MountainView();
+                if (keyboard.cKey.wasPressedThisFrame) Preset(ValleyView.Cloudscape);
+                if (keyboard.zKey.wasPressedThisFrame) NextClouds();
+                if (keyboard.commaKey.wasPressedThisFrame) StepWeather(-1);
+                if (keyboard.periodKey.wasPressedThisFrame) StepWeather(1);
+                if (keyboard.bKey.wasPressedThisFrame) PauseWind();
                 if (keyboard.tKey.wasPressedThisFrame) riverTour = !riverTour;
                 if (keyboard.yKey.wasPressedThisFrame) seed = RiverValley.NextHabitat(seed);
                 if (keyboard.nKey.wasPressedThisFrame) seed = unchecked(seed + 1);
@@ -119,6 +174,11 @@ namespace GrassEngine.Samples
             movement.y = (Held(KeyCode.E) ? 1 : 0) - (Held(KeyCode.Q) ? 1 : 0);
             fast = Held(KeyCode.LeftShift) || Held(KeyCode.RightShift);
             if (Input.GetKeyDown(KeyCode.O)) MountainView();
+            if (Input.GetKeyDown(KeyCode.C)) Preset(ValleyView.Cloudscape);
+            if (Input.GetKeyDown(KeyCode.Z)) NextClouds();
+            if (Input.GetKeyDown(KeyCode.Comma)) StepWeather(-1);
+            if (Input.GetKeyDown(KeyCode.Period)) StepWeather(1);
+            if (Input.GetKeyDown(KeyCode.B)) PauseWind();
             if (Input.GetKeyDown(KeyCode.T)) riverTour = !riverTour;
             if (Input.GetKeyDown(KeyCode.Y)) seed = RiverValley.NextHabitat(seed);
             if (Input.GetKeyDown(KeyCode.N)) seed = unchecked(seed + 1);
